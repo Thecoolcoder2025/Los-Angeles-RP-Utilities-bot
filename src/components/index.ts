@@ -1,0 +1,46 @@
+import {
+  activityCheckDetailsHandler,
+  activityCheckRespondHandler
+} from "../commands/activity-check.js";
+import {
+  massInfractContinueHandler,
+  massInfractStaffHandler,
+  massInfractTypeHandler
+} from "../commands/massinfract.js";
+import {
+  massPromotionContinueHandler,
+  massPromotionRankHandler,
+  massPromotionStaffHandler
+} from "../commands/masspromotion.js";
+import { infractionsPageHandler } from "../commands/infractions.js";
+import { promotionsPageHandler } from "../commands/promotions.js";
+import { sessionComponentHandler } from "../commands/sessions.js";
+import {
+  suggestionAcceptHandler,
+  suggestionDenyHandler,
+  suggestionDownvoteHandler,
+  suggestionUpvoteHandler
+} from "../commands/suggestions.js";
+import { ticketSelectHandler } from "../commands/tickets.js";
+import type { ComponentHandler } from "./types.js";
+
+export const componentHandlers: ComponentHandler[] = [
+  activityCheckDetailsHandler,
+  activityCheckRespondHandler,
+  massInfractStaffHandler,
+  massInfractTypeHandler,
+  massInfractContinueHandler,
+  massPromotionStaffHandler,
+  massPromotionRankHandler,
+  massPromotionContinueHandler,
+  infractionsPageHandler,
+  promotionsPageHandler,
+  suggestionUpvoteHandler,
+  suggestionDownvoteHandler,
+  suggestionAcceptHandler,
+  suggestionDenyHandler,
+  ticketSelectHandler,
+  sessionComponentHandler
+];
+
+export const componentHandlerMap = new Map(componentHandlers.map((handler) => [handler.customId, handler]));
