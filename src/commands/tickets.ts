@@ -1,6 +1,8 @@
 import {
   ActionRowBuilder,
   AttachmentBuilder,
+  ButtonBuilder,
+  ButtonStyle,
   ChannelType,
   ContainerBuilder,
   MediaGalleryBuilder,
@@ -33,10 +35,13 @@ import {
 } from "../config/staffManagement.js";
 import {
   claimTicket,
+  clearTicketCloseRequest,
   closeTicket,
   createTicket,
   findOpenTicketByOwner,
   findTicketByChannel,
+  setTicketCloseRequest,
+  setTicketOpeningMessageId,
   setTicketType,
   unclaimTicket,
   type TicketDocument,
@@ -51,6 +56,8 @@ import type { SlashCommand } from "./types.js";
 
 const ticketSelectId = "ticket-create";
 const ticketReasonModalPrefix = "ticket-reason";
+const closeRequestAcceptId = "ticket-close-request-accept";
+const closeRequestDenyId = "ticket-close-request-deny";
 const ticketMoveChoices = [
   { name: "General Support", value: "general" },
   { name: "HR Support", value: "hr" },
@@ -246,7 +253,54 @@ function ticketOpenedPayload(ticket: TicketDocument) {
   };
 }
 
+async function findTicketOpeningMessage(channel: TextChannel, ticket: TicketDocument): Promise<Message | null> {
+  if (ticket.openingMessageId) {
+    const storedMessage = await channel.messages.fetch(ticket.openingMessageId).catch(() => null);
+
+    if (storedMessage) {
+      return storedMessage;
+    }
+  }
+
+  const messages = await channel.messages.fetch({ limit: 100 }).catch(() => null);
+
+  if (!messages) {
+    return null;
+  }
+
+  const openingMessage = messages
+    .filter((message) => message.author.id === channel.client.user.id && message.components.length > 0)
+    .sort((left, right) => left.createdTimestamp - right.createdTimestamp)
+    .first() ?? null;
+
+  if (openingMessage && !ticket.openingMessageId) {
+    await setTicketOpeningMessageId(ticket.guildId, ticket.channelId, openingMessage.id);
+  }
+
+  return openingMessage;
+}
+
+async function updateTicketOpeningMessage(channel: TextChannel, ticket: TicketDocument): Promise<void> {
+  const message = await findTicketOpeningMessage(channel, ticket);
+
+  if (!message) {
+    return;
+  }
+
+  await message.edit(ticketOpenedPayload(ticket)).catch(() => null);
+}
+
 function closeRequestPayload(ticket: TicketDocument, requestedBy: string, reason: string) {
+  const actions = new ActionRowBuilder<ButtonBuilder>().addComponents(
+    new ButtonBuilder()
+      .setCustomId(closeRequestAcceptId)
+      .setLabel("Accept")
+      .setStyle(ButtonStyle.Success),
+    new ButtonBuilder()
+      .setCustomId(closeRequestDenyId)
+      .setLabel("Deny")
+      .setStyle(ButtonStyle.Danger)
+  );
   const container = new ContainerBuilder()
     .addTextDisplayComponents(
       text(
@@ -261,12 +315,46 @@ function closeRequestPayload(ticket: TicketDocument, requestedBy: string, reason
           "Support can close this ticket with `/forceclose`."
         ].join("\n")
       )
-    );
+    )
+    .addActionRowComponents(actions);
 
   return {
     components: [container],
     flags: MessageFlags.IsComponentsV2 as MessageFlags.IsComponentsV2,
     allowedMentions: { parse: [], users: uniqueIds([requestedBy, ticket.ownerId]), repliedUser: false }
+  };
+}
+
+function closeRequestResolvedPayload(input: {
+  ticket: TicketDocument;
+  requestedBy?: string | null;
+  reason: string;
+  resolvedBy: string;
+  resolution: "Accepted" | "Denied";
+}) {
+  const requestedBy = input.requestedBy ? `<@${input.requestedBy}>` : "Unknown";
+  const mentionIds = uniqueIds([input.requestedBy ?? "", input.ticket.ownerId, input.resolvedBy])
+    .filter((userId) => /^\d{17,20}$/.test(userId));
+  const container = new ContainerBuilder()
+    .addTextDisplayComponents(
+      text(
+        [
+          "## Close Request",
+          `**Status:** ${input.resolution}`,
+          "",
+          `**Requested By:** ${requestedBy}`,
+          `**Ticket Owner:** <@${input.ticket.ownerId}>`,
+          `**Claimed By:** ${input.ticket.claimedBy ? `<@${input.ticket.claimedBy}>` : "Not claimed"}`,
+          `**Request Reason:** ${input.reason}`,
+          `**Resolved By:** <@${input.resolvedBy}>`
+        ].join("\n")
+      )
+    );
+
+  return {
+    components: [container],
+    flags: MessageFlags.IsComponentsV2 as MessageFlags.IsComponentsV2,
+    allowedMentions: { parse: [], users: mentionIds, repliedUser: false }
   };
 }
 
@@ -750,7 +838,8 @@ export const ticketReasonModalHandler: ModalHandler = {
       return;
     }
 
-    await channel.send(ticketOpenedPayload(ticket));
+    const openingMessage = await channel.send(ticketOpenedPayload(ticket));
+    await setTicketOpeningMessageId(interaction.guildId, channel.id, openingMessage.id);
     await interaction.editReply(asMessageEditOptions(successContainer("Tickets", `Your ticket has been opened: <#${channel.id}>.`)));
   }
 };
@@ -805,7 +894,11 @@ export const moveCommand: SlashCommand = {
         ManageMessages: true
       });
     }
-    await setTicketType(interaction.guildId, channel.id, newType);
+    const updatedTicket = await setTicketType(interaction.guildId, channel.id, newType);
+
+    if (updatedTicket) {
+      await updateTicketOpeningMessage(channel, updatedTicket);
+    }
 
     await interaction.editReply(asMessageEditOptions(successContainer("Tickets", `Ticket moved to **${newInfo.label}**.`)));
   }
@@ -834,8 +927,11 @@ export const claimCommand: SlashCommand = {
     const ticket = await claimTicket(interaction.guildId, interaction.channelId, interaction.user.id);
     const channel = await ticketChannel(interaction.guild, interaction.channelId);
 
+    if (channel && ticket) {
+      await updateTicketOpeningMessage(channel, ticket);
+    }
+
     await interaction.editReply(asMessageEditOptions(successContainer("Tickets", `You claimed this ticket.`)));
-    await channel?.send(asMessageCreateOptions(successContainer("Tickets", `Ticket claimed by <@${ticket?.claimedBy ?? interaction.user.id}>.`)));
   }
 };
 
@@ -854,11 +950,14 @@ export const unclaimCommand: SlashCommand = {
       return;
     }
 
-    await unclaimTicket(interaction.guildId, interaction.channelId);
+    const ticket = await unclaimTicket(interaction.guildId, interaction.channelId);
     const channel = await ticketChannel(interaction.guild, interaction.channelId);
 
+    if (channel && ticket) {
+      await updateTicketOpeningMessage(channel, ticket);
+    }
+
     await interaction.editReply(asMessageEditOptions(successContainer("Tickets", "You unclaimed this ticket.")));
-    await channel?.send(asMessageCreateOptions(successContainer("Tickets", "This ticket is now unclaimed.")));
   }
 };
 
@@ -974,8 +1073,106 @@ export const closeRequestCommand: SlashCommand = {
 
     const reason = interaction.options.getString("reason", true);
 
-    await channel.send(closeRequestPayload(ticket, interaction.user.id, reason));
+    const message = await channel.send(closeRequestPayload(ticket, interaction.user.id, reason));
+    await setTicketCloseRequest({
+      guildId: interaction.guildId,
+      channelId: channel.id,
+      requestedBy: interaction.user.id,
+      reason,
+      messageId: message.id
+    });
     await interaction.editReply(asMessageEditOptions(successContainer("Tickets", "Close request sent.")));
+  }
+};
+
+export const ticketCloseRequestAcceptHandler: ComponentHandler = {
+  customId: closeRequestAcceptId,
+  async execute(interaction) {
+    await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+
+    if (!interaction.inGuild() || !interaction.guild || !interaction.guildId || !interaction.channelId) {
+      await interaction.editReply(asMessageEditOptions(errorContainer("Tickets", "This can only be used in a server ticket.")));
+      return;
+    }
+
+    const ticket = await currentTicket(interaction);
+
+    if (!ticket) {
+      await interaction.editReply(asMessageEditOptions(errorContainer("Tickets", "This ticket is no longer open.")));
+      return;
+    }
+
+    if (interaction.user.id !== ticket.ownerId) {
+      await interaction.editReply(asMessageEditOptions(errorContainer("Tickets", "Only the ticket owner can accept this close request.")));
+      return;
+    }
+
+    const channel = await ticketChannel(interaction.guild, interaction.channelId);
+
+    if (!channel) {
+      await interaction.editReply(asMessageEditOptions(errorContainer("Tickets", "This ticket channel could not be found.")));
+      return;
+    }
+
+    const requestedBy = ticket.closeRequestBy ?? null;
+    const closeReason = ticket.closeRequestReason ?? "Close request accepted by the ticket owner.";
+
+    await interaction.message.edit(closeRequestResolvedPayload({
+      ticket,
+      requestedBy,
+      reason: closeReason,
+      resolvedBy: interaction.user.id,
+      resolution: "Accepted"
+    })).catch(() => null);
+
+    await sendTicketCloseOutputs({
+      guild: interaction.guild,
+      channel,
+      ticket,
+      closedBy: interaction.user.id,
+      closeReason
+    });
+    await closeTicket(interaction.guildId, channel.id, interaction.user.id, closeReason);
+    await interaction.editReply(asMessageEditOptions(successContainer("Tickets", "Close request accepted. Ticket closed.")));
+    await channel.delete(`Ticket close request accepted by ${interaction.user.tag} (${interaction.user.id})`);
+  }
+};
+
+export const ticketCloseRequestDenyHandler: ComponentHandler = {
+  customId: closeRequestDenyId,
+  async execute(interaction) {
+    await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+
+    if (!interaction.inGuild() || !interaction.guild || !interaction.guildId || !interaction.channelId) {
+      await interaction.editReply(asMessageEditOptions(errorContainer("Tickets", "This can only be used in a server ticket.")));
+      return;
+    }
+
+    const ticket = await currentTicket(interaction);
+
+    if (!ticket) {
+      await interaction.editReply(asMessageEditOptions(errorContainer("Tickets", "This ticket is no longer open.")));
+      return;
+    }
+
+    if (interaction.user.id !== ticket.ownerId) {
+      await interaction.editReply(asMessageEditOptions(errorContainer("Tickets", "Only the ticket owner can deny this close request.")));
+      return;
+    }
+
+    const requestedBy = ticket.closeRequestBy ?? null;
+    const requestReason = ticket.closeRequestReason ?? "Not provided";
+    const updatedTicket = await clearTicketCloseRequest(interaction.guildId, interaction.channelId);
+
+    await interaction.message.edit(closeRequestResolvedPayload({
+      ticket: updatedTicket ?? ticket,
+      requestedBy,
+      reason: requestReason,
+      resolvedBy: interaction.user.id,
+      resolution: "Denied"
+    })).catch(() => null);
+
+    await interaction.editReply(asMessageEditOptions(successContainer("Tickets", "Close request denied.")));
   }
 };
 

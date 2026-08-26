@@ -12,6 +12,11 @@ export type TicketDocument = {
   reason: string;
   status: TicketStatus;
   claimedBy?: string | null;
+  openingMessageId?: string | null;
+  closeRequestBy?: string | null;
+  closeRequestReason?: string | null;
+  closeRequestMessageId?: string | null;
+  closeRequestCreatedAt?: Date | null;
   createdAt: Date;
   updatedAt: Date;
   closedAt?: Date | null;
@@ -56,6 +61,11 @@ export async function createTicket(input: {
     reason: input.reason,
     status: "Open",
     claimedBy: null,
+    openingMessageId: null,
+    closeRequestBy: null,
+    closeRequestReason: null,
+    closeRequestMessageId: null,
+    closeRequestCreatedAt: null,
     createdAt: now,
     updatedAt: now,
     closedAt: null,
@@ -70,6 +80,59 @@ export async function createTicket(input: {
   }
 
   return ticket;
+}
+
+export async function setTicketOpeningMessageId(
+  guildId: string,
+  channelId: string,
+  openingMessageId: string
+): Promise<WithId<TicketDocument> | null> {
+  const now = new Date();
+  await collection().updateOne(
+    { guildId, channelId, status: "Open" },
+    { $set: { openingMessageId, updatedAt: now } }
+  );
+  return findTicketByChannel(guildId, channelId);
+}
+
+export async function setTicketCloseRequest(input: {
+  guildId: string;
+  channelId: string;
+  requestedBy: string;
+  reason: string;
+  messageId: string;
+}): Promise<WithId<TicketDocument> | null> {
+  const now = new Date();
+  await collection().updateOne(
+    { guildId: input.guildId, channelId: input.channelId, status: "Open" },
+    {
+      $set: {
+        closeRequestBy: input.requestedBy,
+        closeRequestReason: input.reason,
+        closeRequestMessageId: input.messageId,
+        closeRequestCreatedAt: now,
+        updatedAt: now
+      }
+    }
+  );
+  return findTicketByChannel(input.guildId, input.channelId);
+}
+
+export async function clearTicketCloseRequest(guildId: string, channelId: string): Promise<WithId<TicketDocument> | null> {
+  const now = new Date();
+  await collection().updateOne(
+    { guildId, channelId, status: "Open" },
+    {
+      $set: {
+        closeRequestBy: null,
+        closeRequestReason: null,
+        closeRequestMessageId: null,
+        closeRequestCreatedAt: null,
+        updatedAt: now
+      }
+    }
+  );
+  return findTicketByChannel(guildId, channelId);
 }
 
 export async function findOpenTicketByOwner(guildId: string, ownerId: string): Promise<WithId<TicketDocument> | null> {
