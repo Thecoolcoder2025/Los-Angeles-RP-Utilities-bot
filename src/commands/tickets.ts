@@ -167,7 +167,7 @@ function sanitizeChannelPart(value: string): string {
 
 function ticketRulesText(): string {
   return [
-    "## LA:RP Ticket Rules",
+    "## New York Roleplay Ticket Rules",
     "",
     "- Ensure you open the correct ticket for your inquiry.",
     "- Provide all the necessary information inside the ticket.",
@@ -211,15 +211,15 @@ function ticketPanelPayload() {
           "## Ticket Types",
           "**General Support**",
           ticketTypes.general.topics.map((topic) => `↪ ${topic}`).join("\n"),
-          `↪ Handled by <@&${ticketTypes.general.supportRoleId}>`,
+          `↪ Handled by ${supportRoleMentionsForTicketType("general")}`,
           "",
           "**HR Support**",
           ticketTypes.hr.topics.map((topic) => `↪ ${topic}`).join("\n"),
-          `↪ Handled by <@&${ticketTypes.hr.supportRoleId}>`,
+          `↪ Handled by ${supportRoleMentionsForTicketType("hr")}`,
           "",
           "**Leadership Support**",
           ticketTypes.leadership.topics.map((topic) => `↪ ${topic}`).join("\n"),
-          `↪ Handled by <@&${ticketTypes.leadership.supportRoleId}>`
+          `↪ Handled by ${supportRoleMentionsForTicketType("leadership")}`
         ].join("\n")
       )
     )
@@ -236,6 +236,10 @@ function ticketPanelPayload() {
   };
 }
 
+function supportRoleMentionsForTicketType(type: TicketType): string {
+  return supportRoleIdsForTicketType(type).map((roleId) => `<@&${roleId}>`).join(", ");
+}
+
 function ticketOpenedPayload(ticket: TicketDocument) {
   const info = ticketTypes[ticket.type];
   const container = new ContainerBuilder()
@@ -245,7 +249,7 @@ function ticketOpenedPayload(ticket: TicketDocument) {
         [
           `## ${info.label}`,
           `**Opened By:** <@${ticket.ownerId}>`,
-          `**Handled By:** <@&${info.supportRoleId}>`,
+          `**Handled By:** ${supportRoleMentionsForTicketType(ticket.type)}`,
           `**Claimed By:** ${ticket.claimedBy ? `<@${ticket.claimedBy}>` : "Not claimed"}`,
           `**Reason:** ${ticket.reason}`,
           "",

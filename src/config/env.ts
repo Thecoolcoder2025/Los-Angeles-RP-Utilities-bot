@@ -103,7 +103,7 @@ export const env: EnvConfig = {
   sessionStaffBoardPingRoleIds: optionalList("SESSION_STAFF_BOARD_PING_ROLE_IDS"),
   sessionVotesRequired: optionalInteger("SESSION_VOTES_REQUIRED", 8),
   sessionBoostCooldownMinutes: optionalInteger("SESSION_BOOST_COOLDOWN_MINUTES", 15),
-  erlcServerName: optional("ERLC_SERVER_NAME") ?? "Los Angeles Roleplay",
+  erlcServerName: optional("ERLC_SERVER_NAME") ?? "New York Roleplay",
   erlcServerOwner: optional("ERLC_SERVER_OWNER") ?? "DenLilleUdforsker",
   erlcServerCode: optional("ERLC_SERVER_CODE") ?? "Not configured",
   erlcApiKey: optional("ERLC_API_KEY"),
