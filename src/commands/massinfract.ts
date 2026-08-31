@@ -20,7 +20,7 @@ import { createInfraction, infractionTypes, type InfractionType } from "../datab
 import { sendInfractionLog } from "../infractions/infractionEmbeds.js";
 import { logger } from "../logger.js";
 import { canInfract, canIssueMassInfraction } from "../staff/permissions.js";
-import { infractionBannerUrl } from "../utils/banners.js";
+import { footerBannerUrl, infractionBannerUrl } from "../utils/banners.js";
 import { asMessageCreateOptions, asMessageEditOptions, errorContainer, massInfractionCompleteContainer } from "../utils/containers.js";
 import { sendInfractionDm } from "../utils/staffNotifications.js";
 import type { ComponentHandler } from "../components/types.js";
@@ -46,6 +46,12 @@ function draftKey(userId: string, guildId: string | null): string {
 function draftSummary(draft: MassInfractDraft): string {
   const users = draft.userIds.length ? draft.userIds.map((id) => `<@${id}>`).join(", ") : "Not selected";
   return [`## Mass Infraction Form`, `**Staff Members:** ${users}`, `**Infraction Type:** ${draft.type ?? "Not selected"}`].join("\n");
+}
+
+function footerBanner(): MediaGalleryBuilder {
+  return new MediaGalleryBuilder().addItems(
+    new MediaGalleryItemBuilder().setURL(footerBannerUrl).setDescription("Footer banner")
+  );
 }
 
 function setupPayload(draft: MassInfractDraft) {
@@ -82,6 +88,8 @@ function setupPayload(draft: MassInfractDraft) {
         .addTextDisplayComponents(
           new TextDisplayBuilder().setContent("Select staff members and the infraction type, then press **Continue**.")
         )
+        .addMediaGalleryComponents(footerBanner())
+        .addSeparatorComponents(new SeparatorBuilder())
         .addActionRowComponents(continueButton)
     ],
     flags: MessageFlags.Ephemeral | MessageFlags.IsComponentsV2,

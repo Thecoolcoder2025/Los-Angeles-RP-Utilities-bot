@@ -48,7 +48,7 @@ import {
   type TicketType
 } from "../database/ticketRepository.js";
 import { canBypassChainOfCommand, canManageTickets } from "../staff/permissions.js";
-import { assistanceBannerUrl } from "../utils/banners.js";
+import { assistanceBannerUrl, footerBannerUrl } from "../utils/banners.js";
 import { asMessageCreateOptions, asMessageEditOptions, errorContainer, successContainer } from "../utils/containers.js";
 import type { ComponentHandler } from "../components/types.js";
 import type { ModalHandler } from "../modals/types.js";
@@ -120,6 +120,12 @@ function uniqueIds(userIds: string[]): string[] {
 function assistanceBanner(): MediaGalleryBuilder {
   return new MediaGalleryBuilder().addItems(
     new MediaGalleryItemBuilder().setURL(assistanceBannerUrl).setDescription("Assistance banner")
+  );
+}
+
+function footerBanner(): MediaGalleryBuilder {
+  return new MediaGalleryBuilder().addItems(
+    new MediaGalleryItemBuilder().setURL(footerBannerUrl).setDescription("Footer banner")
   );
 }
 
@@ -219,6 +225,8 @@ function ticketPanelPayload() {
     )
     .addSeparatorComponents(separator())
     .addTextDisplayComponents(text("Select the correct ticket type below."))
+    .addMediaGalleryComponents(footerBanner())
+    .addSeparatorComponents(separator())
     .addActionRowComponents(select);
 
   return {
@@ -244,7 +252,8 @@ function ticketOpenedPayload(ticket: TicketDocument) {
           ticketRulesText()
         ].join("\n")
       )
-    );
+    )
+    .addMediaGalleryComponents(footerBanner());
 
   return {
     components: [container],
@@ -316,6 +325,8 @@ function closeRequestPayload(ticket: TicketDocument, requestedBy: string, reason
         ].join("\n")
       )
     )
+    .addMediaGalleryComponents(footerBanner())
+    .addSeparatorComponents(separator())
     .addActionRowComponents(actions);
 
   return {
@@ -349,7 +360,8 @@ function closeRequestResolvedPayload(input: {
           `**Resolved By:** <@${input.resolvedBy}>`
         ].join("\n")
       )
-    );
+    )
+    .addMediaGalleryComponents(footerBanner());
 
   return {
     components: [container],

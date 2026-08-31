@@ -38,7 +38,7 @@ import { fetchErlcServer } from "../services/erlcApi.js";
 import { canManageSessions, canUseBoeSessions } from "../staff/permissions.js";
 import type { ComponentHandler } from "../components/types.js";
 import type { ModalHandler } from "../modals/types.js";
-import { sessionBannerUrl } from "../utils/banners.js";
+import { footerBannerUrl, sessionBannerUrl } from "../utils/banners.js";
 import { asMessageCreateOptions, asMessageEditOptions, errorContainer, successContainer } from "../utils/containers.js";
 import { toDiscordTimestamp } from "../utils/discordTime.js";
 import type { SlashCommand } from "./types.js";
@@ -75,6 +75,12 @@ function row(...buttons: ButtonBuilder[]): ActionRowBuilder<ButtonBuilder> {
 function sessionBanner(description = "Session banner"): MediaGalleryBuilder {
   return new MediaGalleryBuilder().addItems(
     new MediaGalleryItemBuilder().setURL(sessionBannerUrl).setDescription(description)
+  );
+}
+
+function footerBanner(): MediaGalleryBuilder {
+  return new MediaGalleryBuilder().addItems(
+    new MediaGalleryItemBuilder().setURL(footerBannerUrl).setDescription("Footer banner")
   );
 }
 
@@ -263,6 +269,8 @@ function managementPanelPayload(state: SessionDocument, member: GuildMember) {
 
   const container = new ContainerBuilder()
     .addTextDisplayComponents(text(`${lines.join("\n")}\n\nUse the controls below to manage the session.`))
+    .addSeparatorComponents(separator())
+    .addMediaGalleryComponents(footerBanner())
     .addSeparatorComponents(separator());
 
   if (state.status === "ONLINE") {
@@ -356,6 +364,8 @@ async function sessionInfoPayload(state: SessionDocument) {
       .addSeparatorComponents(separator())
       .addTextDisplayComponents(text(`### Session Status\n${statusLines.join("\n")}`))
       .addSeparatorComponents(separator())
+      .addMediaGalleryComponents(footerBanner())
+      .addSeparatorComponents(separator())
       .addActionRowComponents(
         row(
           button(sessionNotifyButtonId, "Sessions Ping Role", ButtonStyle.Secondary),
@@ -395,6 +405,9 @@ async function voteMessagePayload(state: SessionDocument, mode: "active" | "pass
     .addTextDisplayComponents(text(`### Server Information\n${serverLines.join("\n")}`))
     .addSeparatorComponents(separator())
     .addTextDisplayComponents(text(`### Vote Information\n${voteLines.join("\n")}`))
+    .addSeparatorComponents(separator())
+    .addMediaGalleryComponents(footerBanner())
+    .addSeparatorComponents(separator())
     .addActionRowComponents(row(button(sessionVoteButtonId, "Vote", ButtonStyle.Success, mode !== "active")));
 
   return sessionPayload(container, sessionMentionRoleIds(), [], mode !== "cancelled");
@@ -449,6 +462,8 @@ async function announcementPayload(input: {
   if (sessionLines.length) {
     container.addSeparatorComponents(separator()).addTextDisplayComponents(text(`### Session Information\n${sessionLines.join("\n")}`));
   }
+
+  container.addSeparatorComponents(separator()).addMediaGalleryComponents(footerBanner());
 
   return sessionPayload(
     container,
@@ -552,6 +567,8 @@ function sessionLogPayload(input: {
       )
       .addSeparatorComponents(separator())
       .addTextDisplayComponents(text(`### Details\n${details}`))
+      .addSeparatorComponents(separator())
+      .addMediaGalleryComponents(footerBanner())
   );
 }
 

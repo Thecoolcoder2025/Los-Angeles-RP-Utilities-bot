@@ -23,7 +23,7 @@ import { promotionPermissionDeniedContainer } from "../promotions/promotionEmbed
 import { logger } from "../logger.js";
 import { canIssueMassPromotion, canPromoteTarget, canPromoteToRank } from "../staff/permissions.js";
 import { getConfiguredPromotionRank } from "../staff/promotionRoles.js";
-import { promotionBannerUrl } from "../utils/banners.js";
+import { footerBannerUrl, promotionBannerUrl } from "../utils/banners.js";
 import {
   asMessageCreateOptions,
   asMessageEditOptions,
@@ -56,6 +56,12 @@ function draftSummary(draft: MassPromotionDraft): string {
   const users = draft.userIds.length ? draft.userIds.map((id) => `<@${id}>`).join(", ") : "Not selected";
   const rank = draft.rankId ? `<@&${draft.rankId}>` : "Not selected";
   return [`## Mass Promotion Form`, `**Staff Members:** ${users}`, `**New Rank:** ${rank}`].join("\n");
+}
+
+function footerBanner(): MediaGalleryBuilder {
+  return new MediaGalleryBuilder().addItems(
+    new MediaGalleryItemBuilder().setURL(footerBannerUrl).setDescription("Footer banner")
+  );
 }
 
 function setupPayload(draft: MassPromotionDraft) {
@@ -93,6 +99,8 @@ function setupPayload(draft: MassPromotionDraft) {
         .addTextDisplayComponents(
           new TextDisplayBuilder().setContent("Select staff members and the new rank, then press **Continue**.")
         )
+        .addMediaGalleryComponents(footerBanner())
+        .addSeparatorComponents(new SeparatorBuilder())
         .addActionRowComponents(continueButton)
     ],
     flags: MessageFlags.Ephemeral | MessageFlags.IsComponentsV2,

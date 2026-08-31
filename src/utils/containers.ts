@@ -13,7 +13,7 @@ import {
 } from "discord.js";
 import { formatInfractionType, type InfractionDocument } from "../database/infractionRepository.js";
 import type { PromotionDocument } from "../database/promotionRepository.js";
-import { infractionBannerUrl, promotionBannerUrl } from "./banners.js";
+import { footerBannerUrl, infractionBannerUrl, promotionBannerUrl } from "./banners.js";
 import { toDiscordTimestamp } from "./discordTime.js";
 
 type ContainerPayload = {
@@ -27,6 +27,10 @@ function text(content: string): TextDisplayBuilder {
 
 function banner(url: string, description: string): MediaGalleryBuilder {
   return new MediaGalleryBuilder().addItems(new MediaGalleryItemBuilder().setURL(url).setDescription(description));
+}
+
+function footer(): MediaGalleryBuilder {
+  return banner(footerBannerUrl, "Footer banner");
 }
 
 function separator(): SeparatorBuilder {
@@ -245,6 +249,8 @@ export function infractionContainer(
       );
   }
 
+  container.addMediaGalleryComponents(footer());
+
   return payload(container);
 }
 
@@ -384,6 +390,7 @@ export function massInfractionCompleteContainer(input: {
       .addTextDisplayComponents(text(`## Mass Infraction Complete\n\n**Successful**\n${successful}`))
       .addSeparatorComponents(separator())
       .addTextDisplayComponents(text(`**Denied / Failed**\n${denied}`))
+      .addMediaGalleryComponents(footer())
   );
 }
 
@@ -433,6 +440,8 @@ export function infractionHistoryContainer(input: {
     container.addSeparatorComponents(separator()).addTextDisplayComponents(text(lines.join("\n")));
   }
 
+  container.addMediaGalleryComponents(footer());
+
   if (input.previousCustomId && input.nextCustomId) {
     container
       .addSeparatorComponents(separator())
@@ -469,6 +478,7 @@ export function promotionContainer(promotion: PromotionDocument, newRankName: st
       .addTextDisplayComponents(
         text(`**Issued By:** <@${promotion.issuerId}>\n**Issued At:** ${toDiscordTimestamp(promotion.createdAt)}`)
       )
+      .addMediaGalleryComponents(footer())
   );
 }
 
@@ -489,6 +499,7 @@ export function massPromotionCompleteContainer(input: {
       .addTextDisplayComponents(text(`## Mass Promotion Complete\n\n**Successful**\n${successful}`))
       .addSeparatorComponents(separator())
       .addTextDisplayComponents(text(`**Denied / Failed**\n${failures}`))
+      .addMediaGalleryComponents(footer())
   );
 }
 
@@ -527,6 +538,8 @@ export function promotionHistoryContainer(input: {
       )
     );
   }
+
+  container.addMediaGalleryComponents(footer());
 
   if (input.previousCustomId && input.nextCustomId) {
     container

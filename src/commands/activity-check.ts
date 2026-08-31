@@ -29,7 +29,7 @@ import {
   type ActivityCheckDocument
 } from "../database/activityCheckRepository.js";
 import { canUseActivityCheck } from "../staff/permissions.js";
-import { activityCheckBannerUrl } from "../utils/banners.js";
+import { activityCheckBannerUrl, footerBannerUrl } from "../utils/banners.js";
 import { asMessageCreateOptions, asMessageEditOptions, errorContainer, successContainer } from "../utils/containers.js";
 import { toDiscordTimestamp } from "../utils/discordTime.js";
 import type { SlashCommand } from "./types.js";
@@ -55,6 +55,12 @@ function separator(): SeparatorBuilder {
 function banner(): MediaGalleryBuilder {
   return new MediaGalleryBuilder().addItems(
     new MediaGalleryItemBuilder().setURL(activityCheckBannerUrl).setDescription("Activity check banner")
+  );
+}
+
+function footerBanner(): MediaGalleryBuilder {
+  return new MediaGalleryBuilder().addItems(
+    new MediaGalleryItemBuilder().setURL(footerBannerUrl).setDescription("Footer banner")
   );
 }
 
@@ -140,6 +146,8 @@ function activityCheckPayload(check: ActivityCheckDocument): MessageCreateOption
       )
     )
     .addSeparatorComponents(separator())
+    .addMediaGalleryComponents(footerBanner())
+    .addSeparatorComponents(separator())
     .addActionRowComponents(
       new ActionRowBuilder<ButtonBuilder>().addComponents(
         new ButtonBuilder()
@@ -171,6 +179,8 @@ function activityCheckEditPayload(check: ActivityCheckDocument): MessageEditOpti
 function detailsPayload(check: ActivityCheckDocument): InteractionReplyOptions {
   const groups = splitActivity(check);
   const container = new ContainerBuilder()
+    .addMediaGalleryComponents(banner())
+    .addSeparatorComponents(separator())
     .addTextDisplayComponents(
       text(
         [
@@ -191,7 +201,9 @@ function detailsPayload(check: ActivityCheckDocument): InteractionReplyOptions {
     .addSeparatorComponents(separator())
     .addTextDisplayComponents(text(`## LOA Responded\n${mentionList(groups.loaResponded)}`))
     .addSeparatorComponents(separator())
-    .addTextDisplayComponents(text(`## On LOA\n${mentionList(groups.onLoa)}`));
+    .addTextDisplayComponents(text(`## On LOA\n${mentionList(groups.onLoa)}`))
+    .addSeparatorComponents(separator())
+    .addMediaGalleryComponents(footerBanner());
 
   return {
     components: [container],
