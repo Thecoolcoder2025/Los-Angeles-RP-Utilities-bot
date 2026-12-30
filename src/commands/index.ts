@@ -4,6 +4,7 @@ import { adminCheckCommand } from "./admin-check.js";
 import { afkCommand } from "./afk.js";
 import { endAfkCommand } from "./endafk.js";
 import { erlcCommand } from "./erlc.js";
+import { helpCommand } from "./help.js";
 import { infractionAppealCommand } from "./infraction-appeal.js";
 import { infractionRevokeCommand } from "./infraction-revoke.js";
 import { infractionViewCommand } from "./infraction-view.js";
@@ -41,6 +42,7 @@ export const commands: SlashCommand[] = [
   afkCommand,
   endAfkCommand,
   erlcCommand,
+  helpCommand,
   infractCommand,
   massInfractCommand,
   retirementCommand,
