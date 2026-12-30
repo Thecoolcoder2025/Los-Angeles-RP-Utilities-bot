@@ -221,6 +221,11 @@ export function canUseBoeSessions(member: GuildMember): boolean {
   return hasAnyRole(member, env.boeRoleIds);
 }
 
+/** The ER:LC lookups: players, player-check, vehicles and logs. */
+export function canViewErlcServer(member: GuildMember): boolean {
+  return getHighestStaffRank(member) !== null || canManageSessions(member);
+}
+
 export function canRunErlcModCommand(member: GuildMember): boolean {
   return hasAnyRole(member, staffPermissions.erlcModCommandAllowedRoles) || canBypassChainOfCommand(member);
 }

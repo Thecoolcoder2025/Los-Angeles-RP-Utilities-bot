@@ -16,7 +16,7 @@ import {
 } from "../services/erlcApi.js";
 import { erlcCommandPermissionTiers } from "../config/staffManagement.js";
 import {
-  canManageSessions,
+  canViewErlcServer,
   canRunErlcAdminCommand,
   canRunErlcCoOwnerCommand,
   canRunErlcModCommand
@@ -219,7 +219,7 @@ function logsContainer(server: ErlcServerInfo, type: LogType) {
   return payload(container);
 }
 
-async function requireManager(interaction: ChatInputCommandInteraction): Promise<boolean> {
+async function requireStaff(interaction: ChatInputCommandInteraction): Promise<boolean> {
   if (!interaction.inGuild() || !interaction.guild) {
     await interaction.editReply(asMessageEditOptions(errorContainer("ER:LC", "This command can only be used in a server.")));
     return false;
@@ -227,7 +227,7 @@ async function requireManager(interaction: ChatInputCommandInteraction): Promise
 
   const member = await interaction.guild.members.fetch(interaction.user.id);
 
-  if (!canManageSessions(member)) {
+  if (!canViewErlcServer(member)) {
     await interaction.editReply(asMessageEditOptions(noPermissionContainer()));
     return false;
   }
@@ -391,7 +391,8 @@ export const erlcCommand: SlashCommand = {
         return;
       }
 
-      if (!(await requireManager(interaction))) {
+      // Everyone may see the server information.
+      if (subcommand !== "info" && !(await requireStaff(interaction))) {
         return;
       }
 

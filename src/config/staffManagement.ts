@@ -211,7 +211,11 @@ export const erlcCommandPermissionTiers = {
     ":wanted",
     ":unwanted",
     ":load",
-    ":modcall"
+    ":modcall",
+    ":free",
+    ":startfire",
+    ":stopfire",
+    ":stopdumpsterfire"
   ],
   admin: [
     ":kick",
@@ -222,7 +226,11 @@ export const erlcCommandPermissionTiers = {
     ":job",
     ":time",
     ":weather",
-    ":pt"
+    ":pt",
+    ":prty",
+    ":down",
+    ":loadlayout",
+    ":unloadlayout"
   ],
   coOwner: [
     ":mod",
@@ -232,11 +240,28 @@ export const erlcCommandPermissionTiers = {
     ":shutdown",
     ":lock",
     ":unlock",
-    ":healall",
-    ":respawnall",
-    ":kickall"
+    ":helper",
+    ":unhelper"
   ]
 };
+
+// These need a player in the game (teleport to yourself, or a list on your own screen), so /erlc run cannot use them.
+export const erlcInGameOnlyCommands = [
+  ":to",
+  ":tocar",
+  ":toatv",
+  ":view",
+  ":startnearfire",
+  ":logs",
+  ":killlogs",
+  ":kl",
+  ":bans",
+  ":commands",
+  ":cmds",
+  ":helpers",
+  ":mods",
+  ":admins"
+];
 
 export const staffPermissions = {
   infract: [

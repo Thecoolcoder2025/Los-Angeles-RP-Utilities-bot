@@ -6,7 +6,7 @@ import {
   SlashCommandBuilder,
   TextDisplayBuilder
 } from "discord.js";
-import { erlcCommandPermissionTiers } from "../config/staffManagement.js";
+import { erlcCommandPermissionTiers, erlcInGameOnlyCommands } from "../config/staffManagement.js";
 import { asMessageCreateOptions, asMessageEditOptions } from "../utils/containers.js";
 import { commands } from "./index.js";
 import type { SlashCommand } from "./types.js";
@@ -23,12 +23,12 @@ type HelpGroup = {
 // Discord allows 4000 characters of text in one message.
 const maxMessageLength = 3800;
 
-function inGameCommands(tier: keyof typeof erlcCommandPermissionTiers): string {
-  return erlcCommandPermissionTiers[tier].map((command) => `\`${command}\``).join(" ");
+function commandList(commandNames: string[]): string {
+  return commandNames.map((command) => `\`${command}\``).join(" ");
 }
 
 const groups: HelpGroup[] = [
-  { title: "General", access: "Everyone", commandNames: ["help", "afk", "membercount", "suggestions"] },
+  { title: "General", access: "Everyone", commandNames: ["help", "afk", "membercount", "suggestions", "erlc info"] },
   {
     title: "Moderation",
     access: "Internal Affairs and over, and anyone with Administrator permission",
@@ -77,17 +77,19 @@ const groups: HelpGroup[] = [
   { title: "Sessions", access: "Board of Executives and over", commandNames: ["session manage", "session master-info"] },
   {
     title: "ER:LC",
-    access: "Board of Executives and over",
-    commandNames: ["erlc info", "erlc players", "erlc player-check", "erlc vehicles", "erlc logs"]
+    access: "All staff",
+    commandNames: ["erlc players", "erlc player-check", "erlc vehicles", "erlc logs"]
   },
   {
     title: "ER:LC In-game Commands",
     access: "Depends on the in-game command",
     commandNames: ["erlc run"],
     note: [
-      `**Board of Moderation and over:** ${inGameCommands("mod")}`,
-      `**Board of Administration and over:** ${inGameCommands("admin")}`,
-      `**Board of Executives and over:** ${inGameCommands("coOwner")}`
+      `**Board of Moderation and over:** ${commandList(erlcCommandPermissionTiers.mod)}`,
+      `**Board of Administration and over:** ${commandList(erlcCommandPermissionTiers.admin)}`,
+      `**Board of Executives and over:** ${commandList(erlcCommandPermissionTiers.coOwner)}`,
+      `**Only inside the game, needs in-game Moderator:** ${commandList(erlcInGameOnlyCommands)}`,
+      "**Only inside the game, everyone:** `!mod` `!help`"
     ].join("\n")
   },
   {
