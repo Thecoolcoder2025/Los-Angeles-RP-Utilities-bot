@@ -1,5 +1,13 @@
-import { ContainerBuilder, MessageFlags, SeparatorBuilder, SlashCommandBuilder, TextDisplayBuilder } from "discord.js";
-import { asMessageEditOptions } from "../utils/containers.js";
+import {
+  ApplicationCommandOptionType,
+  ContainerBuilder,
+  MessageFlags,
+  SeparatorBuilder,
+  SlashCommandBuilder,
+  TextDisplayBuilder
+} from "discord.js";
+import { erlcCommandPermissionTiers } from "../config/staffManagement.js";
+import { asMessageCreateOptions, asMessageEditOptions } from "../utils/containers.js";
 import { commands } from "./index.js";
 import type { SlashCommand } from "./types.js";
 
@@ -7,9 +15,17 @@ type HelpGroup = {
   title: string;
   /** Must match the real checks in staff/permissions.ts. */
   access: string;
+  /** Use "erlc info" for a subcommand. */
   commandNames: string[];
   note?: string;
 };
+
+// Discord allows 4000 characters of text in one message.
+const maxMessageLength = 3800;
+
+function inGameCommands(tier: keyof typeof erlcCommandPermissionTiers): string {
+  return erlcCommandPermissionTiers[tier].map((command) => `\`${command}\``).join(" ");
+}
 
 const groups: HelpGroup[] = [
   { title: "General", access: "Everyone", commandNames: ["help", "afk", "membercount", "suggestions"] },
@@ -58,52 +74,97 @@ const groups: HelpGroup[] = [
     access: "The support team for that ticket",
     commandNames: ["claim", "unclaim", "move", "useradd", "userdelete", "close-request", "forceclose"]
   },
+  { title: "Sessions", access: "Board of Executives and over", commandNames: ["session manage", "session master-info"] },
   {
-    title: "Sessions and ER:LC",
+    title: "ER:LC",
     access: "Board of Executives and over",
-    commandNames: ["session", "erlc"],
-    note: "`/erlc run` also works for Moderation and Administration, but only with the in-game commands for their rank."
+    commandNames: ["erlc info", "erlc players", "erlc player-check", "erlc vehicles", "erlc logs"]
+  },
+  {
+    title: "ER:LC In-game Commands",
+    access: "Depends on the in-game command",
+    commandNames: ["erlc run"],
+    note: [
+      `**Board of Moderation and over:** ${inGameCommands("mod")}`,
+      `**Board of Administration and over:** ${inGameCommands("admin")}`,
+      `**Board of Executives and over:** ${inGameCommands("coOwner")}`
+    ].join("\n")
   },
   {
     title: "Foundership",
     access: "Foundership only",
     commandNames: ["admin-check", "say", "shutdown", "media-posted"],
-    note: "`/media-posted` also works for the media role."
+    note: "-# `/media-posted` also works for the media role."
   }
 ];
 
 /** The descriptions come from the commands, so the help always matches what Discord shows. */
-function helpContainer(): ContainerBuilder {
-  const descriptions = new Map(commands.map(({ data }) => [data.name, data.description]));
-  const container = new ContainerBuilder().addTextDisplayComponents(
-    new TextDisplayBuilder().setContent("## Bot Commands\nWhat each command does and who can use it.")
-  );
+function commandDescriptions(): Map<string, string> {
+  const descriptions = new Map<string, string>();
 
-  for (const group of groups) {
-    const lines = [
-      `### ${group.title}`,
-      `**Who can use it:** ${group.access}`,
-      ...group.commandNames.map((name) => `\`/${name}\` ${descriptions.get(name) ?? ""}`)
-    ];
+  for (const command of commands) {
+    const data = command.data.toJSON();
+    descriptions.set(data.name, data.description);
 
-    if (group.note) {
-      lines.push(`-# ${group.note}`);
+    for (const option of data.options ?? []) {
+      if (option.type === ApplicationCommandOptionType.Subcommand) {
+        descriptions.set(`${data.name} ${option.name}`, option.description);
+      }
     }
-
-    container
-      .addSeparatorComponents(new SeparatorBuilder())
-      .addTextDisplayComponents(new TextDisplayBuilder().setContent(lines.join("\n")));
   }
 
-  return container;
+  return descriptions;
+}
+
+/** Starts a new message when the next group would not fit. */
+function helpPages(): ContainerBuilder[] {
+  const descriptions = commandDescriptions();
+  const pages: string[][] = [["## Bot Commands\nWhat each command does and who can use it."]];
+
+  for (const group of groups) {
+    const section = [
+      `### ${group.title}`,
+      `**Who can use it:** ${group.access}`,
+      ...group.commandNames.map((name) => `\`/${name}\` ${descriptions.get(name) ?? ""}`),
+      ...(group.note ? [group.note] : [])
+    ].join("\n");
+    const page = pages.at(-1)!;
+
+    if (page.join("").length + section.length > maxMessageLength) {
+      pages.push([section]);
+    } else {
+      page.push(section);
+    }
+  }
+
+  return pages.map((sections) => {
+    const container = new ContainerBuilder();
+
+    sections.forEach((section, index) => {
+      if (index > 0) {
+        container.addSeparatorComponents(new SeparatorBuilder());
+      }
+
+      container.addTextDisplayComponents(new TextDisplayBuilder().setContent(section));
+    });
+
+    return container;
+  });
 }
 
 export const helpCommand: SlashCommand = {
   data: new SlashCommandBuilder().setName("help").setDescription("See what each command does and who can use it."),
   async execute(interaction) {
     await interaction.deferReply({ flags: MessageFlags.Ephemeral });
-    await interaction.editReply(
-      asMessageEditOptions({ components: [helpContainer()], flags: MessageFlags.IsComponentsV2 })
-    );
+
+    const [firstPage, ...otherPages] = helpPages();
+    await interaction.editReply(asMessageEditOptions({ components: [firstPage!], flags: MessageFlags.IsComponentsV2 }));
+
+    for (const page of otherPages) {
+      await interaction.followUp({
+        ...asMessageCreateOptions({ components: [page], flags: MessageFlags.IsComponentsV2 }),
+        flags: MessageFlags.Ephemeral | MessageFlags.IsComponentsV2
+      });
+    }
   }
 };
