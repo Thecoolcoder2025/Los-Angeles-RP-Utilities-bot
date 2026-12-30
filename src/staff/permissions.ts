@@ -195,6 +195,10 @@ export function canUseActivityCheck(member: GuildMember): boolean {
   return hasAnyRole(member, staffPermissions.activityCheckAllowedRoles);
 }
 
+export function canUseAdminCheck(member: GuildMember): boolean {
+  return hasAnyRole(member, staffPermissions.adminCheckAllowedRoles);
+}
+
 export function canManageSessions(member: GuildMember): boolean {
   return hasAnyRole(member, env.sessionManagerRoleIds) || canUseBoeSessions(member);
 }

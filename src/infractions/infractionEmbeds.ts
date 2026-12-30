@@ -92,5 +92,15 @@ export async function sendInfractionLog(guild: Guild, channelId: string | undefi
       logChannelId: channel.id,
       logMessageId: logMessage.id
     });
+
+    if (infraction.type === "Retirement") {
+      await logMessage.react("\u{1FAE1}").catch((error) => {
+        logger.warn("Could not add saluting reaction to retirement log message", {
+          channelId: targetChannelId,
+          caseNumber: infraction.caseNumber,
+          error
+        });
+      });
+    }
   }
 }

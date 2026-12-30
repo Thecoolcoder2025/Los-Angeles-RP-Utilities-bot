@@ -1,5 +1,6 @@
 import type { SlashCommand } from "./types.js";
 import { activityCheckCommand } from "./activity-check.js";
+import { adminCheckCommand } from "./admin-check.js";
 import { afkCommand } from "./afk.js";
 import { endAfkCommand } from "./endafk.js";
 import { erlcCommand } from "./erlc.js";
@@ -16,6 +17,7 @@ import { nickCommand } from "./nick.js";
 import { promotionCommand } from "./promotion.js";
 import { promotionViewCommand } from "./promotion-view.js";
 import { promotionsCommand } from "./promotions.js";
+import { retirementCommand } from "./retirement.js";
 import { sayCommand } from "./say.js";
 import { sessionCommand } from "./sessions.js";
 import { shutdownCommand } from "./shutdown.js";
@@ -33,11 +35,13 @@ import {
 
 export const commands: SlashCommand[] = [
   activityCheckCommand,
+  adminCheckCommand,
   afkCommand,
   endAfkCommand,
   erlcCommand,
   infractCommand,
   massInfractCommand,
+  retirementCommand,
   infractionsCommand,
   infractionViewCommand,
   infractionAppealCommand,

@@ -13,7 +13,9 @@ export const infractionTypes = [
 ] as const;
 
 export type InfractionType = (typeof infractionTypes)[number];
-export type StoredInfractionType = InfractionType | "Blacklist";
+// Retirement is only issued through /retirement, so it is not a selectable type in /infract.
+export type IssuedInfractionType = InfractionType | "Retirement";
+export type StoredInfractionType = IssuedInfractionType | "Blacklist";
 export type InfractionStatus = "Active" | "Appealed" | "Revoked";
 
 export type InfractionDocument = {
@@ -31,6 +33,7 @@ export type InfractionDocument = {
   revokedBy?: string;
   revokedAt?: Date;
   ranksDown?: number;
+  retirementMessage?: string;
 };
 
 export type InfractionLogMessageDocument = {
@@ -41,7 +44,7 @@ export type InfractionLogMessageDocument = {
   updatedAt: Date;
 };
 
-export function formatInfractionType(type: StoredInfractionType): InfractionType {
+export function formatInfractionType(type: StoredInfractionType): IssuedInfractionType {
   return type === "Blacklist" ? "Staff Blacklist" : type;
 }
 
@@ -55,10 +58,11 @@ function logMessagesCollection(): Collection<InfractionLogMessageDocument> {
 
 export async function createInfraction(input: {
   staffId: string;
-  type: InfractionType;
+  type: IssuedInfractionType;
   reason: string;
   issuerId: string;
   ranksDown?: number;
+  retirementMessage?: string;
 }): Promise<WithId<InfractionDocument>> {
   const now = new Date();
   const caseNumber = await getNextSequence("infractionCaseNumber");
@@ -74,6 +78,10 @@ export async function createInfraction(input: {
 
   if (input.ranksDown !== undefined) {
     document.ranksDown = input.ranksDown;
+  }
+
+  if (input.retirementMessage) {
+    document.retirementMessage = input.retirementMessage;
   }
 
   const result = await collection().insertOne(document);

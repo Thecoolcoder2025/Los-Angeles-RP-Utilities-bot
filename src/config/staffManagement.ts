@@ -162,6 +162,20 @@ export const chainOfCommandBypassRoleIds = [
   "1535575675669315586"
 ];
 
+// /retirement removes every role the member has that sits above this role in the Discord role list.
+export const retirementRoleCutoffId = "1531653178196754627";
+
+// Removed on retirement wherever they sit in the role list.
+export const retirementExtraRemovedRoleIds = ["1517133448446349403", "1516813155538440282", "1525112026685378570"];
+
+// A retiring member gets the role of every group they belonged to, e.g. an SHR member also gets the HR and Staff roles.
+export const retirementRoles = [
+  { name: "Foundership", roleId: "1531653178196754627", qualifyingRoleIds: foundershipAndAboveRoleIds },
+  { name: "SHR", roleId: "1531652627090378792", qualifyingRoleIds: executivesAndAboveRoleIds },
+  { name: "HR", roleId: "1531652930275508306", qualifyingRoleIds: internalAffairsAndAboveRoleIds },
+  { name: "Staff", roleId: "1531653041734815915", qualifyingRoleIds: boardOfModerationAndAboveRoleIds }
+];
+
 export const staffBlacklistRoleId = "1535989259922579496";
 export const activityCheckLoaRoleId = "1501990923674849341";
 export const mediaPostedChannelId = "1525130143704551434";
@@ -275,6 +289,10 @@ export const staffPermissions = {
   activityCheckAllowedRoles: [
     // Management and every rank above it may use /activity-check.
     ...managementAndAboveRoleIds
+  ],
+  adminCheckAllowedRoles: [
+    // Foundership only may use /admin-check.
+    ...foundershipAndAboveRoleIds
   ],
   erlcModCommandAllowedRoles: [
     // Board of Moderation and every rank above it may run Mod-tier ER:LC API commands.

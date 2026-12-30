@@ -165,6 +165,22 @@ Status starter altid som `Active`.
 
 Case numbers genereres sikkert i MongoDB via collectionen `counters`. Infractions og promotions kan derfor senere faa separate sequences.
 
+### Retirement
+
+```text
+/retirement reason:Personal reasons message:Thank you for everything.
+```
+
+Staff bruger selv kommandoen, naar de vil stoppe. Den virker kun paa den, der koerer den.
+`reason` er paakraevet, `message` er valgfri. Kommandoen:
+
+- fjerner alle roller, medlemmet har over `retirementRoleCutoffId`, samt rollerne i `retirementExtraRemovedRoleIds`
+- giver retirement-roller for hver gruppe, medlemmet var i (Foundership, SHR, HR, Staff)
+- opretter en infraction case med typen `Retirement` og reagerer med :saluting_face: i log-kanalen
+
+Botten skal have **Manage Roles** og **Add Reactions**, og dens egen rolle skal ligge over de roller, den skal fjerne.
+Rollerne konfigureres i `src/config/staffManagement.ts`. `/infraction-revoke` giver ikke rollerne tilbage.
+
 ### Konfigurer staff roles
 
 Foer `/infract` kan bruges, skal Discord role IDs indsaettes i:

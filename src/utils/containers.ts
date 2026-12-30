@@ -187,6 +187,32 @@ export function commandUsageLogContainer(input: {
   return payload(container);
 }
 
+function retirementBody(infraction: InfractionDocument): ContainerBuilder {
+  const details = [`### Retirement reason\n> ${infraction.reason}`];
+
+  if (infraction.retirementMessage) {
+    details.push(`### Retirement message\n> ${infraction.retirementMessage}`);
+  }
+
+  const caseLine = [`Case #${infraction.caseNumber}`, toDiscordTimestamp(infraction.createdAt)];
+
+  if (infraction.status !== "Active") {
+    caseLine.push(`**${infraction.status}**`);
+  }
+
+  return new ContainerBuilder()
+    .setAccentColor(0xf1c40f)
+    .addTextDisplayComponents(
+      text(
+        `# \u{1FAE1} Staff Retirement\n<@${infraction.staffId}> has retired from the staff team.\nThank you for your time and service!`
+      )
+    )
+    .addSeparatorComponents(separator())
+    .addTextDisplayComponents(text(details.join("\n")))
+    .addSeparatorComponents(separator())
+    .addTextDisplayComponents(text(`-# ${caseLine.join(" \u2022 ")}`));
+}
+
 export function infractionContainer(
   infraction: InfractionDocument,
   title = "STAFF INFRACTION",
@@ -217,11 +243,14 @@ export function infractionContainer(
     lines.push(`**Ranks Down:** ${infraction.ranksDown}`);
   }
 
-  const container = new ContainerBuilder()
-      .addMediaGalleryComponents(banner(infractionBannerUrl, "Infraction banner"))
-      .addTextDisplayComponents(text(lines.join("\n")));
+  const isRetirement = infraction.type === "Retirement";
+  const container = isRetirement
+    ? retirementBody(infraction)
+    : new ContainerBuilder()
+        .addMediaGalleryComponents(banner(infractionBannerUrl, "Infraction banner"))
+        .addTextDisplayComponents(text(lines.join("\n")));
 
-  if (!compactDetails) {
+  if (!compactDetails && !isRetirement) {
     container
       .addSeparatorComponents(separator())
       .addTextDisplayComponents(
