@@ -184,6 +184,9 @@ export const activityCheckLoaRoleId = "1501990923674849341";
 // Every completed moderation command (/mute, /kick, /ban ...) is logged here.
 export const moderationLogChannelId = "1587934717779517450";
 
+// /erlc info counts the members with this role as on duty.
+export const onDutyRoleId = "1516779547838910564";
+
 export const mediaPostedChannelId = "1525130143704551434";
 export const mediaPostedCcRoleId = "1525133405052731402";
 export const mediaPostedExtraAllowedRoleId = "1525125538342113321";

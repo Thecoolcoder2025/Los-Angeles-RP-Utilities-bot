@@ -1,10 +1,16 @@
 import {
+  ActionRowBuilder,
+  ButtonBuilder,
+  ButtonStyle,
   ContainerBuilder,
   MessageFlags,
+  SectionBuilder,
   SeparatorBuilder,
   SlashCommandBuilder,
   TextDisplayBuilder,
-  type ChatInputCommandInteraction
+  ThumbnailBuilder,
+  type ChatInputCommandInteraction,
+  type Guild
 } from "discord.js";
 import {
   fetchErlcServer,
@@ -14,14 +20,15 @@ import {
   type ErlcServerInfo,
   type ErlcVehicle
 } from "../services/erlcApi.js";
-import { erlcCommandPermissionTiers } from "../config/staffManagement.js";
+import { erlcCommandPermissionTiers, onDutyRoleId } from "../config/staffManagement.js";
 import {
   canViewErlcServer,
   canRunErlcAdminCommand,
   canRunErlcCoOwnerCommand,
   canRunErlcModCommand
 } from "../staff/permissions.js";
-import { asMessageEditOptions, errorContainer, noPermissionContainer } from "../utils/containers.js";
+import type { ComponentHandler } from "../components/types.js";
+import { asMessageCreateOptions, asMessageEditOptions, errorContainer, noPermissionContainer } from "../utils/containers.js";
 import type { SlashCommand } from "./types.js";
 
 type LogType = "all" | "join" | "kill" | "command" | "modcall" | "emergency";
@@ -58,10 +65,6 @@ function timestamp(value: number | undefined): string {
   return value ? `<t:${value}:f>` : "Unknown";
 }
 
-function countObjectValues(value: Record<string, string> | undefined): number {
-  return value ? Object.keys(value).length : 0;
-}
-
 function playerLabel(player: ErlcPlayer): string {
   const parsed = splitPlayer(player.Player);
   return `${parsed.name} (${parsed.id})`;
@@ -92,28 +95,90 @@ function formatVehicle(vehicle: ErlcVehicle): string {
   ].join("\n");
 }
 
-function infoContainer(server: ErlcServerInfo) {
-  const queue = server.Queue?.length ?? 0;
-  const staff = server.Staff;
-  const staffCount = countObjectValues(staff?.Admins) + countObjectValues(staff?.Mods) + countObjectValues(staff?.Helpers);
-  const container = new ContainerBuilder()
-    .addTextDisplayComponents(
-      text(
-        [
-          "## ER:LC Server Info",
-          `**Server Name:** ${server.Name ?? "Unknown"}`,
-          `**Join Key:** ${server.JoinKey ?? "Unknown"}`,
-          `**Players:** ${server.CurrentPlayers ?? "Unknown"}/${server.MaxPlayers ?? "Unknown"}`,
-          `**Queue:** ${queue}`,
-          `**Staff Online:** ${staffCount}`,
-          `**Account Verification:** ${server.AccVerifiedReq ?? "Unknown"}`,
-          `**Team Balance:** ${server.TeamBalance === undefined ? "Unknown" : server.TeamBalance ? "Enabled" : "Disabled"}`
-        ].join("\n")
-      )
-    );
+const infoRefreshButtonId = "erlc-info-refresh";
 
-  return payload(container);
+/** The Staff list from the API holds everyone with a staff role, also when they are offline, so players are counted instead. */
+function countStaffOnline(players: ErlcPlayer[]): number {
+  return players.filter((player) => player.Permission && player.Permission !== "Normal").length;
 }
+
+async function countOnDuty(guild: Guild): Promise<number> {
+  // The list is normally complete already, because the member status loads it when the bot starts.
+  if (guild.members.cache.size < guild.memberCount) {
+    await guild.members.fetch();
+  }
+
+  return guild.members.cache.filter((member) => member.roles.cache.has(onDutyRoleId)).size;
+}
+
+async function infoContainer(guild: Guild | null) {
+  const [server, onDuty]: [ErlcServerInfo, number | null] = await Promise.all([
+    fetchErlcServer({ Players: true, Queue: true }),
+    guild ? countOnDuty(guild) : null
+  ]);
+  const iconUrl = guild?.iconURL({ size: 256 }) ?? null;
+  const players = server.Players ?? [];
+  const mainText = [
+    `## ${server.Name ?? "ER:LC Server"}`,
+    "### General",
+    `> **Server Name:** \`${server.Name ?? "Unknown"}\``,
+    `> **Join Code:** \`${server.JoinKey ?? "Unknown"}\``,
+    "### Players",
+    `> **Current Players:** \`${server.CurrentPlayers ?? players.length}/${server.MaxPlayers ?? "Unknown"}\``,
+    `> **Queue:** \`${server.Queue?.length ?? 0} players\``,
+    `> **Staff Online:** \`${countStaffOnline(players)}\``,
+    `> **On Duty:** \`${onDuty ?? "Unknown"}\``
+  ].join("\n");
+  const container = new ContainerBuilder().setAccentColor(0x57f287);
+
+  if (iconUrl) {
+    container.addSectionComponents(
+      new SectionBuilder().addTextDisplayComponents(text(mainText)).setThumbnailAccessory(new ThumbnailBuilder().setURL(iconUrl))
+    );
+  } else {
+    container.addTextDisplayComponents(text(mainText));
+  }
+
+  const buttons = new ActionRowBuilder<ButtonBuilder>();
+
+  if (server.JoinKey) {
+    buttons.addComponents(
+      new ButtonBuilder()
+        .setLabel("Join Server")
+        .setStyle(ButtonStyle.Link)
+        .setURL(`https://erlc.gg/join/${encodeURIComponent(server.JoinKey)}`)
+    );
+  }
+
+  buttons.addComponents(
+    new ButtonBuilder().setCustomId(infoRefreshButtonId).setLabel("Refresh").setStyle(ButtonStyle.Secondary)
+  );
+
+  return payload(
+    container
+      .addSeparatorComponents(separator())
+      .addTextDisplayComponents(text(`-# Updated <t:${Math.floor(Date.now() / 1000)}:T>`))
+      .addActionRowComponents(buttons)
+  );
+}
+
+export const erlcInfoRefreshHandler: ComponentHandler = {
+  customId: infoRefreshButtonId,
+  async execute(interaction) {
+    await interaction.deferUpdate();
+
+    try {
+      await interaction.editReply(asMessageEditOptions(await infoContainer(interaction.guild)));
+    } catch (error) {
+      // The old information stays visible, and the error is shown below it.
+      const message = error instanceof Error ? error.message : "The ER:LC API request failed.";
+      await interaction.followUp({
+        ...asMessageCreateOptions(errorContainer("ER:LC API", message)),
+        flags: MessageFlags.Ephemeral | MessageFlags.IsComponentsV2
+      });
+    }
+  }
+};
 
 function playersContainer(players: ErlcPlayer[]) {
   const grouped = new Map<string, ErlcPlayer[]>();
@@ -397,8 +462,7 @@ export const erlcCommand: SlashCommand = {
       }
 
       if (subcommand === "info") {
-        const server = await fetchErlcServer({ Staff: true, Queue: true });
-        await interaction.editReply(asMessageEditOptions(infoContainer(server)));
+        await interaction.editReply(asMessageEditOptions(await infoContainer(interaction.guild)));
         return;
       }
 
