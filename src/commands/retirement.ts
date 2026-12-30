@@ -4,11 +4,12 @@ import { createInfraction } from "../database/infractionRepository.js";
 import { sendInfractionLog } from "../infractions/infractionEmbeds.js";
 import { logger } from "../logger.js";
 import { getHighestStaffRank } from "../staff/permissions.js";
-import { applyRetirementRoles, RetirementRoleError } from "../staff/retirementRoles.js";
+import { applyRetirementRoles, StaffRoleUpdateError } from "../staff/retirementRoles.js";
 import {
   asMessageEditOptions,
   errorContainer,
-  infractionCreatedContainer
+  infractionCreatedContainer,
+  noPermissionContainer
 } from "../utils/containers.js";
 import { sendInfractionDm } from "../utils/staffNotifications.js";
 import type { SlashCommand } from "./types.js";
@@ -41,7 +42,7 @@ export const retirementCommand: SlashCommand = {
     const member = await interaction.guild.members.fetch(interaction.user.id);
 
     if (!getHighestStaffRank(member)) {
-      await interaction.editReply(asMessageEditOptions(errorContainer(title, "Only staff members can retire.")));
+      await interaction.editReply(asMessageEditOptions(noPermissionContainer()));
       return;
     }
 
@@ -70,7 +71,7 @@ export const retirementCommand: SlashCommand = {
 
       let description = "The retirement could not be completed and no roles were changed. Check the server log for details.";
 
-      if (error instanceof RetirementRoleError) {
+      if (error instanceof StaffRoleUpdateError) {
         description = error.message;
       } else if (rolesUpdated) {
         description = "The roles were updated, but the retirement case could not be fully saved or posted. Check the server log for details.";

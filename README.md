@@ -181,6 +181,12 @@ Staff bruger selv kommandoen, naar de vil stoppe. Den virker kun paa den, der ko
 Botten skal have **Manage Roles** og **Add Reactions**, og dens egen rolle skal ligge over de roller, den skal fjerne.
 Rollerne konfigureres i `src/config/staffManagement.ts`. `/infraction-revoke` giver ikke rollerne tilbage.
 
+### Termination og Staff Blacklist
+
+`/infract` og `/massinfract` med typen `Termination` eller `Staff Blacklist` fjerner de samme roller som `/retirement`, men giver ingen retirement-roller.
+Hvis botten ikke kan fjerne rollerne, oprettes der ingen case. Blacklist-rollerne fjernes aldrig.
+`Staff Blacklist` giver ogsaa rollen `staffBlacklistInfractionRoleId`.
+
 ### Konfigurer staff roles
 
 Foer `/infract` kan bruges, skal Discord role IDs indsaettes i:

@@ -4,11 +4,13 @@ import { createInfraction, infractionTypes, type InfractionType } from "../datab
 import { sendInfractionLog } from "../infractions/infractionEmbeds.js";
 import { logger } from "../logger.js";
 import { canInfractTarget, canIssueInfraction } from "../staff/permissions.js";
+import { applyInfractionRoles, StaffRoleUpdateError } from "../staff/retirementRoles.js";
 import {
   asMessageEditOptions,
   chainOfCommandDeniedContainer,
   errorContainer,
-  infractionCreatedContainer
+  infractionCreatedContainer,
+  noPermissionContainer
 } from "../utils/containers.js";
 import { sendInfractionDm } from "../utils/staffNotifications.js";
 import type { SlashCommand } from "./types.js";
@@ -46,7 +48,7 @@ export const infractCommand: SlashCommand = {
     const issuerMember = await interaction.guild.members.fetch(interaction.user.id);
 
     if (!canIssueInfraction(issuerMember)) {
-      await interaction.editReply(asMessageEditOptions(errorContainer("STAFF MANAGEMENT", "You do not have a configured role that may use this command.")));
+      await interaction.editReply(asMessageEditOptions(noPermissionContainer()));
       return;
     }
 
@@ -81,10 +83,20 @@ export const infractCommand: SlashCommand = {
       return;
     }
 
+    const type = interaction.options.getString("type", true) as InfractionType;
+    let rolesUpdated = false;
+
     try {
+      const roleChanges = await applyInfractionRoles(targetMember, type);
+
+      if (roleChanges) {
+        rolesUpdated = true;
+        logger.info("Infraction roles updated", { type, staffId: targetUser.id, issuerId: interaction.user.id, ...roleChanges });
+      }
+
       const infraction = await createInfraction({
         staffId: targetUser.id,
-        type: interaction.options.getString("type", true) as InfractionType,
+        type,
         reason: interaction.options.getString("reason", true),
         issuerId: interaction.user.id
       });
@@ -101,9 +113,16 @@ export const infractCommand: SlashCommand = {
       });
     } catch (error) {
       logger.error("Infraction command failed", error);
-      await interaction.editReply({
-        ...asMessageEditOptions(errorContainer("STAFF INFRACTION", "The infraction could not be created. Check the server log for details."))
-      });
+
+      let description = "The infraction could not be created. Check the server log for details.";
+
+      if (error instanceof StaffRoleUpdateError) {
+        description = `The infraction was not created. ${error.message}`;
+      } else if (rolesUpdated) {
+        description = "The roles were updated, but the infraction case could not be fully saved or posted. Check the server log for details.";
+      }
+
+      await interaction.editReply(asMessageEditOptions(errorContainer("STAFF INFRACTION", description)));
     }
   }
 };

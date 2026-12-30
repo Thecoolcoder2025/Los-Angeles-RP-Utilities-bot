@@ -2,7 +2,7 @@ import { MessageFlags, SlashCommandBuilder } from "discord.js";
 import { chainOfCommand } from "../config/staffManagement.js";
 import { findPromotionByCaseNumber } from "../database/promotionRepository.js";
 import { canViewPromotions } from "../staff/permissions.js";
-import { asMessageEditOptions, errorContainer, promotionContainer } from "../utils/containers.js";
+import { asMessageEditOptions, errorContainer, noPermissionContainer, promotionContainer } from "../utils/containers.js";
 import type { SlashCommand } from "./types.js";
 
 function rankName(roleId: string): string {
@@ -25,7 +25,7 @@ export const promotionViewCommand: SlashCommand = {
     const member = await interaction.guild.members.fetch(interaction.user.id);
 
     if (!canViewPromotions(member)) {
-      await interaction.editReply(asMessageEditOptions(errorContainer("STAFF PROMOTION", "You do not have permission to view promotion records.")));
+      await interaction.editReply(asMessageEditOptions(noPermissionContainer()));
       return;
     }
 

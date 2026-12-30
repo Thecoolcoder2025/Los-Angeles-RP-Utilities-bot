@@ -30,7 +30,13 @@ import {
 } from "../database/activityCheckRepository.js";
 import { canUseActivityCheck } from "../staff/permissions.js";
 import { activityCheckBannerUrl, footerBannerUrl } from "../utils/banners.js";
-import { asMessageCreateOptions, asMessageEditOptions, errorContainer, successContainer } from "../utils/containers.js";
+import {
+  asMessageCreateOptions,
+  asMessageEditOptions,
+  errorContainer,
+  noPermissionContainer,
+  successContainer
+} from "../utils/containers.js";
 import { toDiscordTimestamp } from "../utils/discordTime.js";
 import type { SlashCommand } from "./types.js";
 
@@ -309,7 +315,7 @@ export const activityCheckCommand: SlashCommand = {
 
     if (!canUseActivityCheck(member)) {
       await interaction.editReply(
-        asMessageEditOptions(errorContainer("ACTIVITY CHECK", "Only Executives, Directors, and Foundership can use this command."))
+        asMessageEditOptions(noPermissionContainer())
       );
       return;
     }

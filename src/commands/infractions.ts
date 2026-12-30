@@ -1,7 +1,13 @@
 import { MessageFlags, SlashCommandBuilder } from "discord.js";
 import { countInfractionsByStaffId, findInfractionsByStaffId } from "../database/infractionRepository.js";
 import { canViewInfractions } from "../staff/permissions.js";
-import { asMessageCreateOptions, asMessageEditOptions, errorContainer, infractionHistoryContainer } from "../utils/containers.js";
+import {
+  asMessageCreateOptions,
+  asMessageEditOptions,
+  errorContainer,
+  infractionHistoryContainer,
+  noPermissionContainer
+} from "../utils/containers.js";
 import type { ComponentHandler } from "../components/types.js";
 import type { SlashCommand } from "./types.js";
 
@@ -49,7 +55,7 @@ export const infractionsCommand: SlashCommand = {
     const member = await interaction.guild.members.fetch(interaction.user.id);
 
     if (!canViewInfractions(member)) {
-      await interaction.editReply(asMessageEditOptions(errorContainer("STAFF INFRACTION HISTORY", "You do not have permission to view infraction records.")));
+      await interaction.editReply(asMessageEditOptions(noPermissionContainer()));
       return;
     }
 

@@ -1,6 +1,6 @@
 import { ChannelType, MessageFlags, SlashCommandBuilder, type GuildTextBasedChannel } from "discord.js";
 import { canUseSayCommand } from "../staff/permissions.js";
-import { asMessageEditOptions, errorContainer } from "../utils/containers.js";
+import { asMessageEditOptions, errorContainer, noPermissionContainer } from "../utils/containers.js";
 import type { SlashCommand } from "./types.js";
 
 export const sayCommand: SlashCommand = {
@@ -38,7 +38,7 @@ export const sayCommand: SlashCommand = {
     const member = await interaction.guild.members.fetch(interaction.user.id);
 
     if (!canUseSayCommand(member)) {
-      await interaction.editReply(asMessageEditOptions(errorContainer("SAY COMMAND", "Only Foundership can use this command.")));
+      await interaction.editReply(asMessageEditOptions(noPermissionContainer()));
       return;
     }
 

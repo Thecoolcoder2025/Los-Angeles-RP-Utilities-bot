@@ -176,8 +176,14 @@ export const retirementRoles = [
   { name: "Staff", roleId: "1531653041734815915", qualifyingRoleIds: boardOfModerationAndAboveRoleIds }
 ];
 
+// Members with this role cannot use bot commands.
 export const staffBlacklistRoleId = "1535989259922579496";
+// Given to a member when they receive a Staff Blacklist infraction.
+export const staffBlacklistInfractionRoleId = "1513091023008436356";
 export const activityCheckLoaRoleId = "1501990923674849341";
+// Every completed moderation command (/mute, /kick, /ban ...) is logged here.
+export const moderationLogChannelId = "1587934717779517450";
+
 export const mediaPostedChannelId = "1525130143704551434";
 export const mediaPostedCcRoleId = "1525133405052731402";
 export const mediaPostedExtraAllowedRoleId = "1525125538342113321";
@@ -293,6 +299,11 @@ export const staffPermissions = {
   adminCheckAllowedRoles: [
     // Foundership only may use /admin-check.
     ...foundershipAndAboveRoleIds
+  ],
+  moderationAllowedRoles: [
+    // Internal Affairs and every rank above it may use the mute, deafen, timeout, kick and ban commands.
+    // Members with Administrator may also use them.
+    ...internalAffairsAndAboveRoleIds
   ],
   erlcModCommandAllowedRoles: [
     // Board of Moderation and every rank above it may run Mod-tier ER:LC API commands.

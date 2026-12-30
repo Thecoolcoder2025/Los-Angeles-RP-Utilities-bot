@@ -15,9 +15,10 @@ import { formatInfractionType, type InfractionDocument } from "../database/infra
 import type { PromotionDocument } from "../database/promotionRepository.js";
 import { footerBannerUrl, infractionBannerUrl, promotionBannerUrl } from "./banners.js";
 import { toDiscordTimestamp } from "./discordTime.js";
+import { emojis } from "./emojis.js";
 
 type ContainerPayload = {
-  components: ContainerBuilder[];
+  components: (ContainerBuilder | TextDisplayBuilder)[];
   flags: MessageFlags.IsComponentsV2;
 };
 
@@ -130,18 +131,39 @@ function payload(container: ContainerBuilder): ContainerPayload {
   };
 }
 
+/**
+ * Short "did it work?" replies are plain text without a box. They stay Components V2 messages,
+ * because Discord cannot edit a V2 message back to normal content.
+ */
+function statusMessage(emoji: string, title: string, description: string): ContainerPayload {
+  return {
+    components: [text(`${emoji} **${displayTitle(title)}**\n${description}`)],
+    flags: MessageFlags.IsComponentsV2
+  };
+}
+
 export function errorContainer(title: string, description: string): ContainerPayload {
-  return payload(
-    new ContainerBuilder()
-      .addTextDisplayComponents(text(`## ${displayTitle(title)}\n**Action Denied**\n\n${description}`))
-  );
+  return statusMessage(emojis.error, title, description);
+}
+
+/** The reply to anyone who may not use a command. */
+export function noPermissionContainer(): ContainerPayload {
+  return {
+    components: [text(`${emojis.error} You cannot use this command.`)],
+    flags: MessageFlags.IsComponentsV2
+  };
+}
+
+/** A one-line confirmation without a title. */
+export function confirmationContainer(message: string): ContainerPayload {
+  return {
+    components: [text(`${emojis.success} ${message}`)],
+    flags: MessageFlags.IsComponentsV2
+  };
 }
 
 export function successContainer(title: string, description: string): ContainerPayload {
-  return payload(
-    new ContainerBuilder()
-      .addTextDisplayComponents(text(`## ${displayTitle(title)}\n**Completed**\n\n${description}`))
-  );
+  return statusMessage(emojis.success, title, description);
 }
 
 export function commandUsageLogContainer(input: {
@@ -183,6 +205,76 @@ export function commandUsageLogContainer(input: {
     )
     .addSeparatorComponents(separator())
     .addTextDisplayComponents(text(`## Details\n${details}`));
+
+  return payload(container);
+}
+
+export type ModerationCaseView = {
+  /** Missing when the case could not be saved. */
+  caseNumber?: number;
+  emoji: string;
+  title: string;
+  userId: string;
+  moderatorId: string;
+  reason: string;
+  durationName?: string;
+  /** null when the action does not send a DM. */
+  dmSent: boolean | null;
+  createdAt: Date;
+};
+
+export function moderationLogContainer(input: ModerationCaseView): ContainerPayload {
+  const details = [
+    `**Case ID:** ${input.caseNumber === undefined ? "Not saved" : `#${input.caseNumber}`}`,
+    `**User:** <@${input.userId}> (${input.userId})`,
+    `**Moderator:** <@${input.moderatorId}> (${input.moderatorId})`,
+    ...(input.durationName ? [`**Duration:** ${input.durationName}`] : []),
+    `**Reason:** ${input.reason}`,
+    ...(input.dmSent === null ? [] : [`**DM:** ${input.dmSent ? "Sent" : "Not sent"}`])
+  ];
+
+  return payload(
+    new ContainerBuilder()
+      .addTextDisplayComponents(text(`## ${input.emoji} ${input.title}`))
+      .addSeparatorComponents(separator())
+      .addTextDisplayComponents(text(details.join("\n")))
+      .addSeparatorComponents(separator())
+      .addTextDisplayComponents(text(`-# ${toDiscordTimestamp(input.createdAt)}`))
+  );
+}
+
+export function moderationHistoryContainer(input: {
+  userId: string;
+  total: number;
+  cases: ModerationCaseView[];
+  page: number;
+  totalPages: number;
+  previousCustomId: string;
+  nextCustomId: string;
+}): ContainerPayload {
+  const container = new ContainerBuilder().addTextDisplayComponents(
+    text(`## Moderation History\n**User:** <@${input.userId}> (${input.userId})\n**Total Cases:** ${input.total}`)
+  );
+
+  if (input.cases.length === 0) {
+    container.addSeparatorComponents(separator()).addTextDisplayComponents(text("No cases found."));
+  }
+
+  for (const entry of input.cases) {
+    const lines = [
+      `### ${entry.emoji} ${entry.title} \u2022 Case #${entry.caseNumber}`,
+      ...(entry.durationName ? [`**Duration:** ${entry.durationName}`] : []),
+      `**Reason:** ${truncate(entry.reason)}`,
+      `**Moderator:** <@${entry.moderatorId}>`,
+      `-# ${toDiscordTimestamp(entry.createdAt)}`
+    ];
+
+    container.addSeparatorComponents(separator()).addTextDisplayComponents(text(lines.join("\n")));
+  }
+
+  if (input.totalPages > 1) {
+    container.addSeparatorComponents(separator()).addActionRowComponents(paginationRow(input));
+  }
 
   return payload(container);
 }
@@ -326,48 +418,20 @@ export function chainOfCommandDeniedContainer(input: {
   issuerRankName: string;
   targetRankName: string;
 }): ContainerPayload {
-  return payload(
-    new ContainerBuilder()
-      .addTextDisplayComponents(
-        text(
-          [
-            "## Chain of Command",
-            "**Action Denied**",
-            "",
-            input.reason,
-            "",
-            `**Your Rank**\n${input.issuerRankName}`,
-            "",
-            `**Target Rank**\n${input.targetRankName}`
-          ].join("\n")
-        )
-      )
+  return errorContainer(
+    "Chain of Command",
+    `${input.reason}\n**Your Rank:** ${input.issuerRankName}\n**Target Rank:** ${input.targetRankName}`
   );
 }
 
 export function afkSetContainer(reason: string): ContainerPayload {
-  return payload(
-    new ContainerBuilder()
-      .addTextDisplayComponents(text(`## AFK\n**Status Set**\n\n**Reason:** ${truncate(reason, 300)}`))
-  );
+  return successContainer("AFK", `Your AFK status has been set.\n**Reason:** ${truncate(reason, 300)}`);
 }
 
 export function afkClearedContainer(input: { reason: string; createdAt: Date }): ContainerPayload {
-  return payload(
-    new ContainerBuilder()
-      .addTextDisplayComponents(
-        text(
-          [
-            "## AFK",
-            "**Welcome Back**",
-            "",
-            "Your AFK status has been removed.",
-            "",
-            `**Reason:** ${truncate(input.reason, 220)}`,
-            `**AFK For:** ${formatDurationSince(input.createdAt)}`
-          ].join("\n")
-        )
-      )
+  return successContainer(
+    "Welcome Back",
+    `Your AFK status has been removed.\n**Reason:** ${truncate(input.reason, 220)}\n**AFK For:** ${formatDurationSince(input.createdAt)}`
   );
 }
 
@@ -416,9 +480,9 @@ export function massInfractionCompleteContainer(input: {
   return payload(
     new ContainerBuilder()
       .addMediaGalleryComponents(banner(infractionBannerUrl, "Infraction banner"))
-      .addTextDisplayComponents(text(`## Mass Infraction Complete\n\n**Successful**\n${successful}`))
+      .addTextDisplayComponents(text(`## Mass Infraction Complete\n\n${emojis.success} **Successful**\n${successful}`))
       .addSeparatorComponents(separator())
-      .addTextDisplayComponents(text(`**Denied / Failed**\n${denied}`))
+      .addTextDisplayComponents(text(`${emojis.error} **Denied / Failed**\n${denied}`))
       .addMediaGalleryComponents(footer())
   );
 }
@@ -525,9 +589,9 @@ export function massPromotionCompleteContainer(input: {
   return payload(
     new ContainerBuilder()
       .addMediaGalleryComponents(banner(promotionBannerUrl, "Promotion banner"))
-      .addTextDisplayComponents(text(`## Mass Promotion Complete\n\n**Successful**\n${successful}`))
+      .addTextDisplayComponents(text(`## Mass Promotion Complete\n\n${emojis.success} **Successful**\n${successful}`))
       .addSeparatorComponents(separator())
-      .addTextDisplayComponents(text(`**Denied / Failed**\n${failures}`))
+      .addTextDisplayComponents(text(`${emojis.error} **Denied / Failed**\n${failures}`))
       .addMediaGalleryComponents(footer())
   );
 }

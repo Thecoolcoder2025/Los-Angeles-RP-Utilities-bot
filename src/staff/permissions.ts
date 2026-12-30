@@ -1,4 +1,4 @@
-import type { GuildMember, Role } from "discord.js";
+import { PermissionFlagsBits, type GuildMember, type Role } from "discord.js";
 import { env } from "../config/env.js";
 import { chainOfCommand, chainOfCommandBypassRoleIds, staffBlacklistRoleId, staffPermissions } from "../config/staffManagement.js";
 
@@ -40,10 +40,9 @@ export function canBypassChainOfCommand(member: GuildMember): boolean {
   return hasAnyRole(member, chainOfCommandBypassRoleIds);
 }
 
-function canActOnTarget(issuer: GuildMember, target: GuildMember, action: "infract" | "promote"): ChainOfCommandCheckResult {
+function canActOnTarget(issuer: GuildMember, target: GuildMember, action: "infract" | "promote" | "moderate"): ChainOfCommandCheckResult {
   const issuerRank = getHighestStaffRank(issuer);
   const targetRank = getHighestStaffRank(target);
-  const actionLabel = action === "infract" ? "infract" : "promote";
 
   if (canBypassChainOfCommand(issuer)) {
     return { allowed: true, issuerRank, targetRank };
@@ -67,7 +66,7 @@ function canActOnTarget(issuer: GuildMember, target: GuildMember, action: "infra
       allowed: false,
       issuerRank,
       targetRank,
-      reason: `You cannot ${actionLabel} this staff member because their position is equal to or higher than yours.`
+      reason: `You cannot ${action} this staff member because their position is equal to or higher than yours.`
     };
   }
 
@@ -82,6 +81,21 @@ export const canInfract = canInfractTarget;
 
 export function canIssueInfraction(member: GuildMember): boolean {
   return hasAnyRole(member, staffPermissions.infract) || canBypassChainOfCommand(member);
+}
+
+export function canModerateTarget(issuer: GuildMember, target: GuildMember): ChainOfCommandCheckResult {
+  // Administrators without a staff rank may still act on members who are not staff.
+  if (!getHighestStaffRank(target)) {
+    return { allowed: true, issuerRank: getHighestStaffRank(issuer), targetRank: null };
+  }
+
+  return canActOnTarget(issuer, target, "moderate");
+}
+
+export function canUseModeration(member: GuildMember): boolean {
+  return (
+    hasAnyRole(member, staffPermissions.moderationAllowedRoles) || member.permissions.has(PermissionFlagsBits.Administrator)
+  );
 }
 
 export function canPromoteTarget(issuer: GuildMember, target: GuildMember): ChainOfCommandCheckResult {

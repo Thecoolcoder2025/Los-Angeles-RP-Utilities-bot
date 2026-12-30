@@ -13,6 +13,7 @@ import {
   massPromotionStaffHandler
 } from "../commands/masspromotion.js";
 import { infractionsPageHandler } from "../commands/infractions.js";
+import { modLookupPageHandler } from "../commands/modlookup.js";
 import { promotionsPageHandler } from "../commands/promotions.js";
 import { sessionComponentHandler } from "../commands/sessions.js";
 import {
@@ -38,6 +39,7 @@ export const componentHandlers: ComponentHandler[] = [
   massPromotionRankHandler,
   massPromotionContinueHandler,
   infractionsPageHandler,
+  modLookupPageHandler,
   promotionsPageHandler,
   suggestionUpvoteHandler,
   suggestionDownvoteHandler,

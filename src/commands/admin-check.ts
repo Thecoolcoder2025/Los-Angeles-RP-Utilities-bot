@@ -8,7 +8,7 @@ import {
   type GuildMember
 } from "discord.js";
 import { canUseAdminCheck } from "../staff/permissions.js";
-import { asMessageEditOptions, errorContainer } from "../utils/containers.js";
+import { asMessageEditOptions, errorContainer, noPermissionContainer } from "../utils/containers.js";
 import type { SlashCommand } from "./types.js";
 
 const title = "Admin Permission Check";
@@ -80,7 +80,7 @@ export const adminCheckCommand: SlashCommand = {
     const issuer = await guild.members.fetch(interaction.user.id);
 
     if (!canUseAdminCheck(issuer)) {
-      await interaction.editReply(asMessageEditOptions(errorContainer(title, "Only Foundership can use this command.")));
+      await interaction.editReply(asMessageEditOptions(noPermissionContainer()));
       return;
     }
 

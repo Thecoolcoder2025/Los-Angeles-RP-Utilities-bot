@@ -7,6 +7,7 @@ import {
   asMessageCreateOptions,
   asMessageEditOptions,
   errorContainer,
+  noPermissionContainer,
   successContainer
 } from "../utils/containers.js";
 import type { SlashCommand } from "./types.js";
@@ -32,7 +33,7 @@ export const endAfkCommand: SlashCommand = {
     const issuerMember = await interaction.guild.members.fetch(interaction.user.id);
 
     if (!canManageAfk(issuerMember)) {
-      await interaction.editReply(asMessageEditOptions(errorContainer("AFK", "Only Management and above can use this command.")));
+      await interaction.editReply(asMessageEditOptions(noPermissionContainer()));
       return;
     }
 

@@ -21,7 +21,7 @@ import {
   canRunErlcCoOwnerCommand,
   canRunErlcModCommand
 } from "../staff/permissions.js";
-import { asMessageEditOptions, errorContainer } from "../utils/containers.js";
+import { asMessageEditOptions, errorContainer, noPermissionContainer } from "../utils/containers.js";
 import type { SlashCommand } from "./types.js";
 
 type LogType = "all" | "join" | "kill" | "command" | "modcall" | "emergency";
@@ -228,7 +228,7 @@ async function requireManager(interaction: ChatInputCommandInteraction): Promise
   const member = await interaction.guild.members.fetch(interaction.user.id);
 
   if (!canManageSessions(member)) {
-    await interaction.editReply(asMessageEditOptions(errorContainer("ER:LC", "You do not have permission to use ER:LC API commands.")));
+    await interaction.editReply(asMessageEditOptions(noPermissionContainer()));
     return false;
   }
 
@@ -299,7 +299,7 @@ async function requireErlcRunPermission(interaction: ChatInputCommandInteraction
 
   if (!allowed) {
     await interaction.editReply(
-      asMessageEditOptions(errorContainer("ER:LC", `This command requires **${tierLabel(tier)}** access.`))
+      asMessageEditOptions(noPermissionContainer())
     );
     return null;
   }

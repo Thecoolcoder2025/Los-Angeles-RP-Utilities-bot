@@ -1,6 +1,6 @@
 import { MessageFlags, PermissionFlagsBits, SlashCommandBuilder } from "discord.js";
 import { canManageNicknames } from "../staff/permissions.js";
-import { asMessageEditOptions, errorContainer, successContainer } from "../utils/containers.js";
+import { asMessageEditOptions, errorContainer, noPermissionContainer, successContainer } from "../utils/containers.js";
 import type { SlashCommand } from "./types.js";
 
 export const nickCommand: SlashCommand = {
@@ -27,7 +27,7 @@ export const nickCommand: SlashCommand = {
     const issuerMember = await interaction.guild.members.fetch(interaction.user.id);
 
     if (!canManageNicknames(issuerMember)) {
-      await interaction.editReply(asMessageEditOptions(errorContainer("NICKNAME", "You do not have permission to use this command.")));
+      await interaction.editReply(asMessageEditOptions(noPermissionContainer()));
       return;
     }
 

@@ -19,7 +19,6 @@ import {
 import { env } from "../config/env.js";
 import { createPromotion } from "../database/promotionRepository.js";
 import { sendPromotionLog } from "../promotions/promotionDisplay.js";
-import { promotionPermissionDeniedContainer } from "../promotions/promotionEmbeds.js";
 import { logger } from "../logger.js";
 import { canIssueMassPromotion, canPromoteTarget, canPromoteToRank } from "../staff/permissions.js";
 import { getConfiguredPromotionRank } from "../staff/promotionRoles.js";
@@ -29,7 +28,8 @@ import {
   asMessageEditOptions,
   chainOfCommandDeniedContainer,
   errorContainer,
-  massPromotionCompleteContainer
+  massPromotionCompleteContainer,
+  noPermissionContainer
 } from "../utils/containers.js";
 import { sendPromotionDm } from "../utils/staffNotifications.js";
 import type { ComponentHandler } from "../components/types.js";
@@ -127,6 +127,16 @@ function reasonModal() {
 export const massPromotionCommand: SlashCommand = {
   data: new SlashCommandBuilder().setName("masspromotion").setDescription("Start a mass staff promotion setup."),
   async execute(interaction) {
+    const issuerMember = await interaction.guild?.members.fetch(interaction.user.id);
+
+    if (!issuerMember || !canIssueMassPromotion(issuerMember)) {
+      await interaction.reply({
+        ...asMessageCreateOptions(noPermissionContainer()),
+        flags: MessageFlags.Ephemeral | MessageFlags.IsComponentsV2
+      });
+      return;
+    }
+
     const key = draftKey(interaction.user.id, interaction.guildId);
     drafts.set(key, { userIds: [] });
 
@@ -208,7 +218,7 @@ export const massPromotionModalHandler: ModalHandler = {
     const issuerMember = await interaction.guild.members.fetch(interaction.user.id);
 
     if (!canIssueMassPromotion(issuerMember)) {
-      await interaction.editReply(asMessageEditOptions(promotionPermissionDeniedContainer()));
+      await interaction.editReply(asMessageEditOptions(noPermissionContainer()));
       return;
     }
 

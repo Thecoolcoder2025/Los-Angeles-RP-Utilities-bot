@@ -49,7 +49,13 @@ import {
 } from "../database/ticketRepository.js";
 import { canBypassChainOfCommand, canManageTickets } from "../staff/permissions.js";
 import { assistanceBannerUrl, footerBannerUrl } from "../utils/banners.js";
-import { asMessageCreateOptions, asMessageEditOptions, errorContainer, successContainer } from "../utils/containers.js";
+import {
+  asMessageCreateOptions,
+  asMessageEditOptions,
+  errorContainer,
+  noPermissionContainer,
+  successContainer
+} from "../utils/containers.js";
 import type { ComponentHandler } from "../components/types.js";
 import type { ModalHandler } from "../modals/types.js";
 import type { SlashCommand } from "./types.js";
@@ -696,7 +702,7 @@ async function requireTicketAndSupport(interaction: Parameters<SlashCommand["exe
   const member = await interaction.guild.members.fetch(interaction.user.id);
 
   if (!canHandleTicket(member, ticket)) {
-    await interaction.editReply(asMessageEditOptions(errorContainer("Tickets", "You do not have permission to manage this ticket.")));
+    await interaction.editReply(asMessageEditOptions(noPermissionContainer()));
     return null;
   }
 
@@ -716,7 +722,7 @@ export const ticketPanelCommand: SlashCommand = {
     const member = await interaction.guild.members.fetch(interaction.user.id);
 
     if (!canManageTickets(member)) {
-      await interaction.editReply(asMessageEditOptions(errorContainer("Tickets", "Only Management and above can post the ticket panel.")));
+      await interaction.editReply(asMessageEditOptions(noPermissionContainer()));
       return;
     }
 
@@ -885,7 +891,7 @@ export const moveCommand: SlashCommand = {
 
     if (!canMoveTicketTo(result.member, newType)) {
       await interaction.editReply(
-        asMessageEditOptions(errorContainer("Tickets", `You do not have permission to move this ticket to **${newInfo.label}**.`))
+        asMessageEditOptions(noPermissionContainer())
       );
       return;
     }
@@ -1076,7 +1082,7 @@ export const closeRequestCommand: SlashCommand = {
     }
 
     if (!canHandleTicket(member, ticket)) {
-      await interaction.editReply(asMessageEditOptions(errorContainer("Tickets", "You do not have permission to manage this ticket.")));
+      await interaction.editReply(asMessageEditOptions(noPermissionContainer()));
       return;
     }
 

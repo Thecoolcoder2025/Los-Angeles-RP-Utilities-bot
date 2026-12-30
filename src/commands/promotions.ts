@@ -2,7 +2,13 @@ import { MessageFlags, SlashCommandBuilder } from "discord.js";
 import { chainOfCommand } from "../config/staffManagement.js";
 import { countPromotionsByStaffId, findPromotionsByStaffId } from "../database/promotionRepository.js";
 import { canViewPromotions } from "../staff/permissions.js";
-import { asMessageCreateOptions, asMessageEditOptions, errorContainer, promotionHistoryContainer } from "../utils/containers.js";
+import {
+  asMessageCreateOptions,
+  asMessageEditOptions,
+  errorContainer,
+  noPermissionContainer,
+  promotionHistoryContainer
+} from "../utils/containers.js";
 import type { ComponentHandler } from "../components/types.js";
 import type { SlashCommand } from "./types.js";
 
@@ -54,7 +60,7 @@ export const promotionsCommand: SlashCommand = {
     const member = await interaction.guild.members.fetch(interaction.user.id);
 
     if (!canViewPromotions(member)) {
-      await interaction.editReply(asMessageEditOptions(errorContainer("STAFF PROMOTION HISTORY", "You do not have permission to view promotion records.")));
+      await interaction.editReply(asMessageEditOptions(noPermissionContainer()));
       return;
     }
 

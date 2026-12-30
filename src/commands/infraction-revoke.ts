@@ -3,7 +3,7 @@ import { env } from "../config/env.js";
 import { findInfractionByCaseNumber, revokeInfraction } from "../database/infractionRepository.js";
 import { sendInfractionLog } from "../infractions/infractionEmbeds.js";
 import { canRevokeInfraction } from "../staff/permissions.js";
-import { asMessageEditOptions, errorContainer, successContainer } from "../utils/containers.js";
+import { asMessageEditOptions, errorContainer, noPermissionContainer, successContainer } from "../utils/containers.js";
 import { sendInfractionDm } from "../utils/staffNotifications.js";
 import type { SlashCommand } from "./types.js";
 
@@ -26,7 +26,7 @@ export const infractionRevokeCommand: SlashCommand = {
     const member = await interaction.guild.members.fetch(interaction.user.id);
 
     if (!canRevokeInfraction(member)) {
-      await interaction.editReply(asMessageEditOptions(errorContainer("STAFF INFRACTION", "You do not have permission to revoke infraction records.")));
+      await interaction.editReply(asMessageEditOptions(noPermissionContainer()));
       return;
     }
 

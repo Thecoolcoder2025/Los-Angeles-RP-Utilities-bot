@@ -13,6 +13,8 @@ import { massInfractCommand } from "./massinfract.js";
 import { massPromotionCommand } from "./masspromotion.js";
 import { mediaPostedCommand } from "./media-posted.js";
 import { memberCountCommand } from "./membercount.js";
+import { moderationCommands } from "./moderation.js";
+import { modLookupCommand } from "./modlookup.js";
 import { nickCommand } from "./nick.js";
 import { promotionCommand } from "./promotion.js";
 import { promotionViewCommand } from "./promotion-view.js";
@@ -48,6 +50,8 @@ export const commands: SlashCommand[] = [
   infractionRevokeCommand,
   mediaPostedCommand,
   memberCountCommand,
+  ...moderationCommands,
+  modLookupCommand,
   nickCommand,
   promotionCommand,
   massPromotionCommand,

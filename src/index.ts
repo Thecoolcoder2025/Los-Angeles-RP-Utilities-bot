@@ -18,7 +18,9 @@ import {
   asMessageEditOptions,
   errorContainer
 } from "./utils/containers.js";
+import { ensureBotDescription } from "./utils/botDescription.js";
 import { sendCommandUsageLog, sendComponentUsageLog, sendModalUsageLog } from "./utils/commandLogs.js";
+import { startMemberStatus } from "./utils/memberStatus.js";
 
 dns.setDefaultResultOrder("ipv4first");
 
@@ -31,6 +33,12 @@ client.once(Events.ClientReady, (readyClient) => {
     username: readyClient.user.tag,
     clientId: readyClient.user.id,
     commandLogChannelId: env.commandLogChannelId ?? "not configured"
+  });
+
+  startMemberStatus(readyClient);
+
+  void ensureBotDescription(readyClient).catch((error) => {
+    logger.error("Could not set the bot description", error);
   });
 
   void restoreActivityCheckTimers(readyClient).catch((error) => {

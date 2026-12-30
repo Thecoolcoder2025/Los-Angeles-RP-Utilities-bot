@@ -20,8 +20,15 @@ import { createInfraction, infractionTypes, type InfractionType } from "../datab
 import { sendInfractionLog } from "../infractions/infractionEmbeds.js";
 import { logger } from "../logger.js";
 import { canInfract, canIssueMassInfraction } from "../staff/permissions.js";
+import { applyInfractionRoles } from "../staff/retirementRoles.js";
 import { footerBannerUrl, infractionBannerUrl } from "../utils/banners.js";
-import { asMessageCreateOptions, asMessageEditOptions, errorContainer, massInfractionCompleteContainer } from "../utils/containers.js";
+import {
+  asMessageCreateOptions,
+  asMessageEditOptions,
+  errorContainer,
+  massInfractionCompleteContainer,
+  noPermissionContainer
+} from "../utils/containers.js";
 import { sendInfractionDm } from "../utils/staffNotifications.js";
 import type { ComponentHandler } from "../components/types.js";
 import type { ModalHandler } from "../modals/types.js";
@@ -124,6 +131,16 @@ function reasonModal() {
 export const massInfractCommand: SlashCommand = {
   data: new SlashCommandBuilder().setName("massinfract").setDescription("Start a mass staff infraction setup."),
   async execute(interaction) {
+    const issuerMember = await interaction.guild?.members.fetch(interaction.user.id);
+
+    if (!issuerMember || !canIssueMassInfraction(issuerMember)) {
+      await interaction.reply({
+        ...asMessageCreateOptions(noPermissionContainer()),
+        flags: MessageFlags.Ephemeral | MessageFlags.IsComponentsV2
+      });
+      return;
+    }
+
     const key = draftKey(interaction.user.id, interaction.guildId);
     drafts.set(key, { userIds: [] });
 
@@ -205,7 +222,7 @@ export const massInfractModalHandler: ModalHandler = {
     const issuerMember = await interaction.guild.members.fetch(interaction.user.id);
 
     if (!canIssueMassInfraction(issuerMember)) {
-      await interaction.editReply(asMessageEditOptions(errorContainer("STAFF MANAGEMENT", "You do not have a configured role that may use this command.")));
+      await interaction.editReply(asMessageEditOptions(noPermissionContainer()));
       return;
     }
 
@@ -243,6 +260,18 @@ export const massInfractModalHandler: ModalHandler = {
 
       if (!chainResult.allowed) {
         denied.push({ staffId: userId, reason: "Chain of Command" });
+        continue;
+      }
+
+      try {
+        const roleChanges = await applyInfractionRoles(targetMember, draft.type);
+
+        if (roleChanges) {
+          logger.info("Infraction roles updated", { type: draft.type, staffId: userId, issuerId: interaction.user.id, ...roleChanges });
+        }
+      } catch (error) {
+        logger.error("Mass infraction role update failed", { userId, error });
+        denied.push({ staffId: userId, reason: "Could not update roles, no case created. Check the bot's role position" });
         continue;
       }
 

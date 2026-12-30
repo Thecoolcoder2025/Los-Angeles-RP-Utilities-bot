@@ -1,7 +1,7 @@
 import { MessageFlags, SlashCommandBuilder } from "discord.js";
 import { logger } from "../logger.js";
 import { canUseSayCommand } from "../staff/permissions.js";
-import { asMessageEditOptions, errorContainer } from "../utils/containers.js";
+import { asMessageEditOptions, errorContainer, noPermissionContainer } from "../utils/containers.js";
 import type { SlashCommand } from "./types.js";
 
 export const shutdownCommand: SlashCommand = {
@@ -17,7 +17,7 @@ export const shutdownCommand: SlashCommand = {
     const member = await interaction.guild.members.fetch(interaction.user.id);
 
     if (!canUseSayCommand(member)) {
-      await interaction.editReply(asMessageEditOptions(errorContainer("SHUTDOWN", "Only Foundership can use this command.")));
+      await interaction.editReply(asMessageEditOptions(noPermissionContainer()));
       return;
     }
 

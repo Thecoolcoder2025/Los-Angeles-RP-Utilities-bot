@@ -39,7 +39,13 @@ import { canManageSessions, canUseBoeSessions } from "../staff/permissions.js";
 import type { ComponentHandler } from "../components/types.js";
 import type { ModalHandler } from "../modals/types.js";
 import { footerBannerUrl, sessionBannerUrl } from "../utils/banners.js";
-import { asMessageCreateOptions, asMessageEditOptions, errorContainer, successContainer } from "../utils/containers.js";
+import {
+  asMessageCreateOptions,
+  asMessageEditOptions,
+  errorContainer,
+  noPermissionContainer,
+  successContainer
+} from "../utils/containers.js";
 import { toDiscordTimestamp } from "../utils/discordTime.js";
 import type { SlashCommand } from "./types.js";
 
@@ -651,7 +657,7 @@ export const sessionCommand: SlashCommand = {
     const member = await requireSessionManager(interaction);
 
     if (!member) {
-      await interaction.editReply(asMessageEditOptions(errorContainer("Session Management", "You do not have permission to manage sessions.")));
+      await interaction.editReply(asMessageEditOptions(noPermissionContainer()));
       return;
     }
 

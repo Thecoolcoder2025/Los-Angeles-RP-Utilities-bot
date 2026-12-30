@@ -4,7 +4,7 @@ import {
   mediaPostedCcRoleId
 } from "../config/staffManagement.js";
 import { canUseMediaPosted } from "../staff/permissions.js";
-import { asMessageEditOptions, errorContainer, successContainer } from "../utils/containers.js";
+import { asMessageEditOptions, errorContainer, noPermissionContainer, successContainer } from "../utils/containers.js";
 import type { SlashCommand } from "./types.js";
 
 export const mediaPostedCommand: SlashCommand = {
@@ -28,7 +28,7 @@ export const mediaPostedCommand: SlashCommand = {
     const member = await interaction.guild.members.fetch(interaction.user.id);
 
     if (!canUseMediaPosted(member)) {
-      await interaction.editReply(asMessageEditOptions(errorContainer("Media Posted", "You do not have permission to use this command.")));
+      await interaction.editReply(asMessageEditOptions(noPermissionContainer()));
       return;
     }
 

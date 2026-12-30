@@ -3,7 +3,7 @@ import { env } from "../config/env.js";
 import { appealInfraction, findInfractionByCaseNumber } from "../database/infractionRepository.js";
 import { sendInfractionLog } from "../infractions/infractionEmbeds.js";
 import { canAppealInfraction } from "../staff/permissions.js";
-import { asMessageEditOptions, errorContainer, successContainer } from "../utils/containers.js";
+import { asMessageEditOptions, errorContainer, noPermissionContainer, successContainer } from "../utils/containers.js";
 import { sendInfractionDm } from "../utils/staffNotifications.js";
 import type { SlashCommand } from "./types.js";
 
@@ -26,7 +26,7 @@ export const infractionAppealCommand: SlashCommand = {
     const member = await interaction.guild.members.fetch(interaction.user.id);
 
     if (!canAppealInfraction(member)) {
-      await interaction.editReply(asMessageEditOptions(errorContainer("STAFF INFRACTION", "You do not have permission to appeal infraction records.")));
+      await interaction.editReply(asMessageEditOptions(noPermissionContainer()));
       return;
     }
 

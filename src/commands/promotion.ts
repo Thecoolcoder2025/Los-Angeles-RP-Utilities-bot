@@ -2,11 +2,16 @@ import { MessageFlags, SlashCommandBuilder, type Role } from "discord.js";
 import { env } from "../config/env.js";
 import { createPromotion } from "../database/promotionRepository.js";
 import { sendPromotionLog } from "../promotions/promotionDisplay.js";
-import { promotionPermissionDeniedContainer } from "../promotions/promotionEmbeds.js";
 import { logger } from "../logger.js";
 import { canIssuePromotion, canPromoteTarget, canPromoteToRank } from "../staff/permissions.js";
 import { getConfiguredPromotionRank } from "../staff/promotionRoles.js";
-import { asMessageEditOptions, chainOfCommandDeniedContainer, errorContainer, promotionContainer } from "../utils/containers.js";
+import {
+  asMessageEditOptions,
+  chainOfCommandDeniedContainer,
+  errorContainer,
+  noPermissionContainer,
+  promotionContainer
+} from "../utils/containers.js";
 import { sendPromotionDm } from "../utils/staffNotifications.js";
 import type { SlashCommand } from "./types.js";
 
@@ -39,7 +44,7 @@ export const promotionCommand: SlashCommand = {
     const issuerMember = await interaction.guild.members.fetch(interaction.user.id);
 
     if (!canIssuePromotion(issuerMember)) {
-      await interaction.editReply(asMessageEditOptions(promotionPermissionDeniedContainer()));
+      await interaction.editReply(asMessageEditOptions(noPermissionContainer()));
       return;
     }
 
