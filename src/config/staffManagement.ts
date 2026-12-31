@@ -180,9 +180,17 @@ export const retirementRoles = [
 export const staffBlacklistRoleId = "1535989259922579496";
 // Given to a member when they receive a Staff Blacklist infraction.
 export const staffBlacklistInfractionRoleId = "1513091023008436356";
+// Given to staff on LOA by /loa. Staff with this role are skipped in activity checks.
 export const activityCheckLoaRoleId = "1501990923674849341";
+// /loa posts requests and leaves here.
+export const loaChannelId = "1501992217764429874";
+// Given to staff who do not respond to an activity check.
+export const activityCheckInfractionType = "Strike";
 // Every completed moderation command (/mute, /kick, /ban ...) is logged here.
 export const moderationLogChannelId = "1587934717779517450";
+
+// New members get a welcome message here.
+export const welcomeChannelId = "1500426392087691337";
 
 // /erlc info counts the members with this role as on duty.
 export const onDutyRoleId = "1516779547838910564";
@@ -323,6 +331,10 @@ export const staffPermissions = {
   activityCheckAllowedRoles: [
     // Management and every rank above it may use /activity-check.
     ...managementAndAboveRoleIds
+  ],
+  loaManagementAllowedRoles: [
+    // Board of Executives and every rank above it may accept, start, end and list LOAs.
+    ...executivesAndAboveRoleIds
   ],
   adminCheckAllowedRoles: [
     // Foundership only may use /admin-check.

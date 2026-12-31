@@ -68,7 +68,12 @@ const groups: HelpGroup[] = [
       "ticket-panel"
     ]
   },
-  { title: "Staff", access: "All staff", commandNames: ["retirement"] },
+  { title: "Staff", access: "All staff", commandNames: ["retirement", "loa request", "loa end"] },
+  {
+    title: "LOA Management",
+    access: "Board of Executives and over",
+    commandNames: ["loa forcestart", "loa forceend", "loa active"]
+  },
   {
     title: "Tickets",
     access: "The support team for that ticket",

@@ -10,6 +10,7 @@ import { infractionRevokeCommand } from "./infraction-revoke.js";
 import { infractionViewCommand } from "./infraction-view.js";
 import { infractionsCommand } from "./infractions.js";
 import { infractCommand } from "./infract.js";
+import { loaCommand } from "./loa.js";
 import { massInfractCommand } from "./massinfract.js";
 import { massPromotionCommand } from "./masspromotion.js";
 import { mediaPostedCommand } from "./media-posted.js";
@@ -50,6 +51,7 @@ export const commands: SlashCommand[] = [
   infractionViewCommand,
   infractionAppealCommand,
   infractionRevokeCommand,
+  loaCommand,
   mediaPostedCommand,
   memberCountCommand,
   ...moderationCommands,

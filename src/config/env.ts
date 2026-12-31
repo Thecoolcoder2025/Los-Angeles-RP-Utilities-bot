@@ -1,4 +1,7 @@
-import "dotenv/config";
+import { config } from "dotenv";
+
+// VS Code terminals can hold old .env values from when they were opened, so the file always wins.
+config({ override: true });
 
 type EnvConfig = {
   discordToken: string;

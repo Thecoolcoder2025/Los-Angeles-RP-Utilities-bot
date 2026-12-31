@@ -9,6 +9,7 @@ import {
 } from "discord.js";
 import { canUseAdminCheck } from "../staff/permissions.js";
 import { asMessageEditOptions, errorContainer, noPermissionContainer } from "../utils/containers.js";
+import { getAllMembers } from "../utils/members.js";
 import type { SlashCommand } from "./types.js";
 
 const title = "Admin Permission Check";
@@ -103,7 +104,7 @@ export const adminCheckCommand: SlashCommand = {
         )
       );
     } else {
-      const members = await guild.members.fetch();
+      const members = await getAllMembers(guild);
       const admins = [...members.filter(isAdmin).values()].sort((a, b) => b.roles.highest.comparePositionTo(a.roles.highest));
       const people = admins.filter((member) => !member.user.bot);
       const bots = admins.filter((member) => member.user.bot);

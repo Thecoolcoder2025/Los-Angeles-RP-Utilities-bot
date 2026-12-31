@@ -8,6 +8,7 @@ import { clearAfk, findAfk, findAfkStatuses } from "./database/afkRepository.js"
 import { mongo } from "./database/mongo.js";
 import { logger } from "./logger.js";
 import { modalHandlerMap } from "./modals/index.js";
+import { startLoaTimer } from "./staff/loa.js";
 import { restoreAfkNickname } from "./staff/afkNicknames.js";
 import { isCommandBlacklisted } from "./staff/permissions.js";
 import {
@@ -21,6 +22,8 @@ import {
 import { ensureBotDescription } from "./utils/botDescription.js";
 import { sendCommandUsageLog, sendComponentUsageLog, sendModalUsageLog } from "./utils/commandLogs.js";
 import { startMemberStatus } from "./utils/memberStatus.js";
+import { startTemporaryBanTimer } from "./utils/temporaryBans.js";
+import { startWelcomeMessages } from "./utils/welcome.js";
 
 dns.setDefaultResultOrder("ipv4first");
 
@@ -36,6 +39,9 @@ client.once(Events.ClientReady, (readyClient) => {
   });
 
   startMemberStatus(readyClient);
+  startWelcomeMessages(readyClient);
+  startTemporaryBanTimer(readyClient);
+  startLoaTimer(readyClient);
 
   void ensureBotDescription(readyClient).catch((error) => {
     logger.error("Could not set the bot description", error);
@@ -94,7 +100,7 @@ client.on(Events.MessageCreate, async (message) => {
     }
   } catch (error) {
     logger.error("Unhandled message event error", error);
-    await message.reply(asMessageCreateOptions(errorContainer("Bot Error", "Der opstod en uventet fejl. Tjek serverens log for detaljer.")));
+    await message.reply(asMessageCreateOptions(errorContainer("Bot Error", "An unexpected error occurred. Check the server log for details.")));
   }
 });
 
@@ -123,7 +129,7 @@ client.on(Events.InteractionCreate, async (interaction) => {
       componentStatus = "Failed";
       logger.error("Unhandled component error", error);
 
-      const errorPayload = errorContainer("Bot Error", "Der opstod en uventet fejl. Tjek serverens log for detaljer.");
+      const errorPayload = errorContainer("Bot Error", "An unexpected error occurred. Check the server log for details.");
 
       if (interaction.deferred || interaction.replied) {
         await interaction.editReply(asMessageEditOptions(errorPayload));
@@ -165,7 +171,7 @@ client.on(Events.InteractionCreate, async (interaction) => {
       modalStatus = "Failed";
       logger.error("Unhandled modal error", error);
 
-      const errorPayload = errorContainer("Bot Error", "Der opstod en uventet fejl. Tjek serverens log for detaljer.");
+      const errorPayload = errorContainer("Bot Error", "An unexpected error occurred. Check the server log for details.");
 
       if (interaction.deferred || interaction.replied) {
         await interaction.editReply(asMessageEditOptions(errorPayload));
@@ -210,7 +216,7 @@ client.on(Events.InteractionCreate, async (interaction) => {
   if (!command) {
     logger.warn("Received unknown command", { commandName: interaction.commandName });
     await interaction.reply({
-      ...asMessageCreateOptions(errorContainer("Command", "Ukendt kommando.")),
+      ...asMessageCreateOptions(errorContainer("Command", "Unknown command.")),
       flags: MessageFlags.Ephemeral | MessageFlags.IsComponentsV2
     });
     return;
@@ -230,7 +236,7 @@ client.on(Events.InteractionCreate, async (interaction) => {
     commandStatus = "Failed";
     logger.error("Unhandled command error", error);
 
-    const errorPayload = errorContainer("Bot Error", "Der opstod en uventet fejl. Tjek serverens log for detaljer.");
+    const errorPayload = errorContainer("Bot Error", "An unexpected error occurred. Check the server log for details.");
 
     if (interaction.deferred || interaction.replied) {
       await interaction.editReply(asMessageEditOptions(errorPayload));

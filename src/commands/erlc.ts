@@ -29,6 +29,7 @@ import {
 } from "../staff/permissions.js";
 import type { ComponentHandler } from "../components/types.js";
 import { asMessageCreateOptions, asMessageEditOptions, errorContainer, noPermissionContainer } from "../utils/containers.js";
+import { getAllMembers } from "../utils/members.js";
 import type { SlashCommand } from "./types.js";
 
 type LogType = "all" | "join" | "kill" | "command" | "modcall" | "emergency";
@@ -103,12 +104,8 @@ function countStaffOnline(players: ErlcPlayer[]): number {
 }
 
 async function countOnDuty(guild: Guild): Promise<number> {
-  // The list is normally complete already, because the member status loads it when the bot starts.
-  if (guild.members.cache.size < guild.memberCount) {
-    await guild.members.fetch();
-  }
-
-  return guild.members.cache.filter((member) => member.roles.cache.has(onDutyRoleId)).size;
+  const members = await getAllMembers(guild);
+  return members.filter((member) => member.roles.cache.has(onDutyRoleId)).size;
 }
 
 async function infoContainer(guild: Guild | null) {

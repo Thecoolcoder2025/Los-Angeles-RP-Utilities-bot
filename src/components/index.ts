@@ -14,6 +14,7 @@ import {
 } from "../commands/masspromotion.js";
 import { erlcInfoRefreshHandler } from "../commands/erlc.js";
 import { infractionsPageHandler } from "../commands/infractions.js";
+import { loaDecisionHandler } from "../commands/loa.js";
 import { modLookupPageHandler } from "../commands/modlookup.js";
 import { promotionsPageHandler } from "../commands/promotions.js";
 import { sessionComponentHandler } from "../commands/sessions.js";
@@ -41,6 +42,7 @@ export const componentHandlers: ComponentHandler[] = [
   massPromotionContinueHandler,
   erlcInfoRefreshHandler,
   infractionsPageHandler,
+  loaDecisionHandler,
   modLookupPageHandler,
   promotionsPageHandler,
   suggestionUpvoteHandler,

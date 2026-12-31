@@ -23,11 +23,14 @@ import {
   addActivityCheckResponse,
   createActivityCheck,
   endActivityCheck,
+  findActivityChecksWithPendingInfractions,
   findOpenActivityChecks,
   findActivityCheckByCaseNumber,
   setActivityCheckMessageId,
   type ActivityCheckDocument
 } from "../database/activityCheckRepository.js";
+import { logger } from "../logger.js";
+import { infractInactiveStaff } from "../staff/activityCheckInfractions.js";
 import { canUseActivityCheck } from "../staff/permissions.js";
 import { activityCheckBannerUrl, footerBannerUrl } from "../utils/banners.js";
 import {
@@ -38,6 +41,7 @@ import {
   successContainer
 } from "../utils/containers.js";
 import { toDiscordTimestamp } from "../utils/discordTime.js";
+import { getAllMembers } from "../utils/members.js";
 import type { SlashCommand } from "./types.js";
 
 const respondPrefix = "activity-check-respond";
@@ -226,7 +230,7 @@ async function collectStaffSnapshot(guild: Guild): Promise<{
   loaUserIds: string[];
 }> {
   const staffRoleIds = new Set(chainOfCommand.map((rank) => rank.roleId).filter(Boolean));
-  const members = await guild.members.fetch();
+  const members = await getAllMembers(guild);
   const staffMembers = members.filter(
     (member) => !member.user.bot && member.roles.cache.some((role) => staffRoleIds.has(role.id))
   );
@@ -263,11 +267,29 @@ async function editActivityCheckMessage(client: Client, check: ActivityCheckDocu
 }
 
 async function closeActivityCheck(client: Client, caseNumber: number): Promise<void> {
-  const check = await endActivityCheck(caseNumber);
+  const { check, justEnded } = await endActivityCheck(caseNumber);
 
-  if (check) {
-    await editActivityCheckMessage(client, check);
+  if (!check) {
+    return;
   }
+
+  await editActivityCheckMessage(client, check).catch((error: unknown) => {
+    logger.error("Could not update ended activity check message", { caseNumber, error });
+  });
+
+  if (justEnded) {
+    await startInfractions(client, check);
+  }
+}
+
+async function startInfractions(client: Client, check: ActivityCheckDocument): Promise<void> {
+  if (!client.isReady()) {
+    return;
+  }
+
+  await infractInactiveStaff(client, check).catch((error: unknown) => {
+    logger.error("Could not give activity check infractions", { caseNumber: check.caseNumber, error });
+  });
 }
 
 function scheduleActivityCheckEnd(client: Client, check: ActivityCheckDocument): void {
@@ -278,12 +300,17 @@ function scheduleActivityCheckEnd(client: Client, check: ActivityCheckDocument):
     return;
   }
 
+  // Node cannot wait longer than about 24 days at once, so long checks wait again until the real end.
   setTimeout(() => {
-    void closeActivityCheck(client, check.caseNumber);
+    scheduleActivityCheckEnd(client, check);
   }, Math.min(delay, maxTimeoutMs));
 }
 
 export async function restoreActivityCheckTimers(client: Client): Promise<void> {
+  for (const check of await findActivityChecksWithPendingInfractions()) {
+    await startInfractions(client, check);
+  }
+
   const checks = await findOpenActivityChecks();
 
   for (const check of checks) {

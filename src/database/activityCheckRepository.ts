@@ -14,6 +14,9 @@ export type ActivityCheckDocument = {
   loaUserIds: string[];
   respondedUserIds: string[];
   messageId?: string;
+  /** Set when the check ends, until everyone who did not respond has been infracted. */
+  infractionsPending?: boolean;
+  infractedUserIds?: string[];
 };
 
 function collection(): Collection<ActivityCheckDocument> {
@@ -60,17 +63,43 @@ export async function findOpenActivityChecks(): Promise<WithId<ActivityCheckDocu
   return collection().find({ endedAt: { $exists: false } }).toArray();
 }
 
-export async function endActivityCheck(caseNumber: number): Promise<WithId<ActivityCheckDocument> | null> {
-  await collection().updateOne(
+/** justEnded is only true for the call that ended the check. */
+export async function endActivityCheck(
+  caseNumber: number
+): Promise<{ check: WithId<ActivityCheckDocument> | null; justEnded: boolean }> {
+  const result = await collection().updateOne(
     { caseNumber, endedAt: { $exists: false } },
     {
       $set: {
-        endedAt: new Date()
+        endedAt: new Date(),
+        infractionsPending: true
       }
     }
   );
 
-  return findActivityCheckByCaseNumber(caseNumber);
+  return { check: await findActivityCheckByCaseNumber(caseNumber), justEnded: result.modifiedCount === 1 };
+}
+
+export async function findActivityChecksWithPendingInfractions(): Promise<WithId<ActivityCheckDocument>[]> {
+  return collection().find({ infractionsPending: true }).toArray();
+}
+
+/** Returns false when this person already got an infraction for this check. */
+export async function claimActivityCheckInfraction(caseNumber: number, userId: string): Promise<boolean> {
+  const result = await collection().updateOne(
+    { caseNumber, infractedUserIds: { $ne: userId } },
+    { $addToSet: { infractedUserIds: userId } }
+  );
+
+  return result.modifiedCount === 1;
+}
+
+export async function releaseActivityCheckInfraction(caseNumber: number, userId: string): Promise<void> {
+  await collection().updateOne({ caseNumber }, { $pull: { infractedUserIds: userId } });
+}
+
+export async function finishActivityCheckInfractions(caseNumber: number): Promise<void> {
+  await collection().updateOne({ caseNumber }, { $unset: { infractionsPending: "" } });
 }
 
 export async function addActivityCheckResponse(input: {

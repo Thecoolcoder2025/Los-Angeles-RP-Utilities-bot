@@ -6,6 +6,7 @@ import {
   TextDisplayBuilder
 } from "discord.js";
 import { asMessageCreateOptions, asMessageEditOptions, errorContainer } from "../utils/containers.js";
+import { getAllMembers } from "../utils/members.js";
 import type { SlashCommand } from "./types.js";
 
 function text(content: string): TextDisplayBuilder {
@@ -31,7 +32,7 @@ export const memberCountCommand: SlashCommand = {
 
     await interaction.deferReply({ flags: MessageFlags.Ephemeral });
 
-    const members = await interaction.guild.members.fetch();
+    const members = await getAllMembers(interaction.guild);
 
     const humanMembers = members.filter((member) => !member.user.bot);
     const botMembers = members.filter((member) => member.user.bot);

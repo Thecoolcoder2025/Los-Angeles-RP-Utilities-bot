@@ -11,6 +11,7 @@ import {
 } from "discord.js";
 import { moderationLogChannelId } from "../config/staffManagement.js";
 import { createModerationCase, type ModerationCaseDocument } from "../database/moderationRepository.js";
+import { deleteTemporaryBan, saveTemporaryBan } from "../database/temporaryBanRepository.js";
 import { logger } from "../logger.js";
 import { canModerateTarget, canUseModeration } from "../staff/permissions.js";
 import {
@@ -42,9 +43,26 @@ const timeoutDurations = [
   { name: "14 days", value: 14 * day },
   { name: "28 days", value: 28 * day }
 ];
+/** A permanent ban only ends with /unban. */
+const permanent = 0;
+const banDurations = [
+  { name: "Permanent", value: permanent },
+  { name: "1 hour", value: 60 * minute },
+  { name: "6 hours", value: 360 * minute },
+  { name: "12 hours", value: 720 * minute },
+  { name: "1 day", value: day },
+  { name: "3 days", value: 3 * day },
+  { name: "7 days", value: 7 * day },
+  { name: "14 days", value: 14 * day },
+  { name: "30 days", value: 30 * day },
+  { name: "60 days", value: 60 * day },
+  { name: "90 days", value: 90 * day },
+  { name: "180 days", value: 180 * day },
+  { name: "1 year", value: 365 * day }
+];
 
 function durationName(durationMs: number | null): string | undefined {
-  return timeoutDurations.find(({ value }) => value === durationMs)?.name;
+  return [...timeoutDurations, ...banDurations].find(({ value }) => value === durationMs)?.name;
 }
 
 /** An error whose message is safe to show to the command user. */
@@ -73,11 +91,11 @@ type ModerationAction = {
   dm?: string;
   /** The bot cannot DM someone who has left, so these send the DM before the action. */
   removesMember?: boolean;
-  hasDuration?: boolean;
+  durations?: { name: string; value: number }[];
   /** Bans also work on people who are not in the server. */
   allowNonMembers?: boolean;
   /** Runs before the DM, so nobody is told about an action the bot cannot do. */
-  check?(member: GuildMember | null): void;
+  check?(input: Pick<ActionInput, "guild" | "user" | "member">): void | Promise<void>;
   run(input: ActionInput): Promise<unknown>;
 };
 
@@ -87,6 +105,19 @@ function requireMember(member: GuildMember | null): GuildMember {
   }
 
   return member;
+}
+
+async function isBanned(guild: Guild, userId: string): Promise<boolean> {
+  try {
+    await guild.bans.fetch({ user: userId, force: true });
+    return true;
+  } catch (error) {
+    if (error instanceof DiscordAPIError && error.code === RESTJSONErrorCodes.UnknownBan) {
+      return false;
+    }
+
+    throw error;
+  }
 }
 
 const actions: ModerationAction[] = [
@@ -151,7 +182,7 @@ const actions: ModerationAction[] = [
     description: "Time out a member so they cannot write messages or talk.",
     result: "has been timed out",
     dm: "You have been timed out",
-    hasDuration: true,
+    durations: timeoutDurations,
     run: async ({ member, auditReason, durationMs }) => {
       const target = requireMember(member);
 
@@ -187,7 +218,7 @@ const actions: ModerationAction[] = [
     result: "has been kicked",
     dm: "You have been kicked",
     removesMember: true,
-    check: (member) => {
+    check: ({ member }) => {
       if (!requireMember(member).kickable) {
         throw new ModerationError("The bot cannot kick this member. They may own the server or have a role above the bot.");
       }
@@ -203,12 +234,37 @@ const actions: ModerationAction[] = [
     dm: "You have been banned",
     allowNonMembers: true,
     removesMember: true,
-    check: (member) => {
+    durations: banDurations,
+    check: async ({ guild, user, member }) => {
       if (member && !member.bannable) {
         throw new ModerationError("The bot cannot ban this member. They may own the server or have a role above the bot.");
       }
+
+      // Discord keeps the old ban when someone is banned twice, so the new time would not work.
+      if (!member && (await isBanned(guild, user.id))) {
+        throw new ModerationError("This user is already banned. Use /unban first if you want to change the time.");
+      }
     },
-    run: ({ guild, user, auditReason }) => guild.bans.create(user.id, { reason: auditReason })
+    run: async ({ guild, user, auditReason, durationMs }) => {
+      if (!durationMs) {
+        await guild.bans.create(user.id, { reason: auditReason });
+        return;
+      }
+
+      const expiresAt = new Date(Date.now() + durationMs);
+      const marker = `until ${expiresAt.toISOString()}`;
+      const temporaryBan = { guildId: guild.id, userId: user.id, marker, expiresAt };
+
+      // Saved first, because a ban that is not saved would never end.
+      await saveTemporaryBan(temporaryBan);
+
+      try {
+        await guild.bans.create(user.id, { reason: `${auditReason} ${marker}` });
+      } catch (error) {
+        await deleteTemporaryBan(temporaryBan).catch(() => undefined);
+        throw error;
+      }
+    }
   },
   {
     name: "unban",
@@ -230,9 +286,9 @@ async function sendActionDm(
     return null;
   }
 
-  const duration = durationName(input.durationMs);
+  const duration = input.durationMs === permanent ? " permanently" : input.durationMs ? ` for ${durationName(input.durationMs)}` : "";
   const lines = [
-    `${action.emoji} ${action.dm} ${action.removesMember ? "from" : "in"} **${escapeMarkdown(input.guild.name)}**${duration ? ` for ${duration}` : ""}.`,
+    `${action.emoji} ${action.dm} ${action.removesMember ? "from" : "in"} **${escapeMarkdown(input.guild.name)}**${duration}.`,
     `**Reason:** ${input.reason}`
   ];
 
@@ -263,7 +319,7 @@ export function moderationCaseView(input: ModerationCaseInput & { caseNumber?: n
 }
 
 /** Saves the case and posts it in the mod log. The action is already done, so problems are only written to the console. */
-async function recordModerationCase(guild: Guild, input: ModerationCaseInput): Promise<void> {
+export async function recordModerationCase(guild: Guild, input: ModerationCaseInput): Promise<void> {
   const saved = await createModerationCase(input).catch((error: unknown) => {
     logger.error("Could not save moderation case", { command: input.action, targetId: input.userId, error });
     return null;
@@ -306,9 +362,11 @@ function createModerationCommand(action: ModerationAction): SlashCommand {
   const data = new SlashCommandBuilder().setName(action.name).setDescription(action.description);
   data.addUserOption((option) => option.setName("user").setDescription("The user.").setRequired(true));
 
-  if (action.hasDuration) {
+  const { durations } = action;
+
+  if (durations) {
     data.addIntegerOption((option) =>
-      option.setName("duration").setDescription("How long it lasts.").setRequired(true).addChoices(...timeoutDurations)
+      option.setName("duration").setDescription("How long it lasts.").setRequired(true).addChoices(...durations)
     );
   }
 
@@ -345,7 +403,7 @@ function createModerationCommand(action: ModerationAction): SlashCommand {
       }
 
       const reason = interaction.options.getString("reason", true);
-      const durationMs = action.hasDuration ? interaction.options.getInteger("duration", true) : null;
+      const durationMs = action.durations ? interaction.options.getInteger("duration", true) : null;
 
       try {
         const member = await guild.members.fetch({ user: user.id, force: true }).catch((error: unknown) => {
@@ -377,7 +435,7 @@ function createModerationCommand(action: ModerationAction): SlashCommand {
           return;
         }
 
-        action.check?.(member);
+        await action.check?.({ guild, user, member });
 
         const dmInput = { guild, user, reason, durationMs };
         const earlyDm = action.removesMember ? await sendActionDm(action, dmInput) : null;

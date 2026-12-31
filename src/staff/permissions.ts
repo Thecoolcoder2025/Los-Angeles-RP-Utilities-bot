@@ -209,6 +209,10 @@ export function canUseActivityCheck(member: GuildMember): boolean {
   return hasAnyRole(member, staffPermissions.activityCheckAllowedRoles);
 }
 
+export function canManageLoa(member: GuildMember): boolean {
+  return hasAnyRole(member, staffPermissions.loaManagementAllowedRoles);
+}
+
 export function canUseAdminCheck(member: GuildMember): boolean {
   return hasAnyRole(member, staffPermissions.adminCheckAllowedRoles);
 }
