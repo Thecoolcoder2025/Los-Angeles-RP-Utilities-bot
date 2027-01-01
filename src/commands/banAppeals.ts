@@ -41,7 +41,7 @@ import {
 import { countModerationCasesByUserId, findLatestCase } from "../database/moderationRepository.js";
 import { logger } from "../logger.js";
 import type { ModalHandler } from "../modals/types.js";
-import { canUseModeration, hasAnyRole } from "../staff/permissions.js";
+import { canManageBanAppeals, hasAnyRole } from "../staff/permissions.js";
 import { banAppealButton, banAppealOpenPrefix } from "../utils/banAppealButton.js";
 import {
   asMessageCreateOptions,
@@ -332,7 +332,7 @@ export const banAppealFormHandler: ModalHandler = {
 
 /** Returns why this person may not answer the appeal, or null when they may. */
 function decisionProblem(member: GuildMember, appeal: BanAppealDocument | null) {
-  if (!canUseModeration(member)) {
+  if (!canManageBanAppeals(member)) {
     return noPermissionContainer();
   }
 

@@ -47,11 +47,14 @@ const groups: HelpGroup[] = [
       "ban",
       "unban",
       "modlookup",
-      "automod",
-      "appeal-blacklist add",
-      "appeal-blacklist remove",
-      "appeal-blacklist list"
+      "automod"
     ]
+  },
+  {
+    title: "Ban Appeals",
+    access: "Board of Executives and over, and anyone with Administrator permission",
+    commandNames: ["appeal-blacklist add", "appeal-blacklist remove", "appeal-blacklist list"],
+    note: "-# The same people can answer ban appeals."
   },
   {
     title: "Infractions",

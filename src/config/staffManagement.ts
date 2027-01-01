@@ -389,6 +389,11 @@ export const staffPermissions = {
     // Foundership only may use /admin-check.
     ...foundershipAndAboveRoleIds
   ],
+  banAppealAllowedRoles: [
+    // Board of Executives and every rank above it may answer ban appeals and use /appeal-blacklist.
+    // Members with Administrator may also do it.
+    ...executivesAndAboveRoleIds
+  ],
   automodBypassRoles: [
     // Board of Executives and every rank above it, and admins, get no automatic punishments.
     ...executivesAndAboveRoleIds

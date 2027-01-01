@@ -14,7 +14,7 @@ import {
   removeFromAppealBlacklist,
   type AppealBlacklistDocument
 } from "../database/banAppealRepository.js";
-import { canModerateTarget, canUseModeration } from "../staff/permissions.js";
+import { canModerateTarget, canManageBanAppeals } from "../staff/permissions.js";
 import {
   asMessageEditOptions,
   chainOfCommandDeniedContainer,
@@ -86,7 +86,7 @@ export const appealBlacklistCommand: SlashCommand = {
     const { guild } = interaction;
     const issuer = await guild.members.fetch(interaction.user.id);
 
-    if (!canUseModeration(issuer)) {
+    if (!canManageBanAppeals(issuer)) {
       await interaction.editReply(asMessageEditOptions(noPermissionContainer()));
       return;
     }

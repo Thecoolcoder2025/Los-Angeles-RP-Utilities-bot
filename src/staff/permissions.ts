@@ -98,6 +98,12 @@ export function canUseModeration(member: GuildMember): boolean {
   );
 }
 
+export function canManageBanAppeals(member: GuildMember): boolean {
+  return (
+    hasAnyRole(member, staffPermissions.banAppealAllowedRoles) || member.permissions.has(PermissionFlagsBits.Administrator)
+  );
+}
+
 /** These people get no automatic warnings, timeouts or bans. */
 export function canBypassAutomod(member: GuildMember): boolean {
   return (
