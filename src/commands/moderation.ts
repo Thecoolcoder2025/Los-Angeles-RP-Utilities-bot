@@ -11,9 +11,8 @@ import {
 } from "discord.js";
 import {
   caseExpiryMs,
-  chainOfCommand,
+  hrBoardRoleIds,
   moderationLogChannelId,
-  staffPermissions,
   timeoutAlertCount,
   timeoutBanCount,
   warningTimeouts
@@ -33,9 +32,9 @@ import {
   confirmationContainer,
   type ModerationCaseView
 } from "../utils/containers.js";
+import { trackNukeAction } from "../utils/antiNuke.js";
 import { appealServerButton } from "../utils/banAppealButton.js";
 import { emojis } from "../utils/emojis.js";
-import { getAllMembers } from "../utils/members.js";
 import type { SlashCommand } from "./types.js";
 
 const minute = 60_000;
@@ -76,9 +75,9 @@ export function durationName(durationMs: number | null): string | undefined {
   return [...timeoutDurations, ...banDurations].find(({ value }) => value === durationMs)?.name;
 }
 
-/** "10 minutes" becomes "10 minute timeout". */
+/** "10 minutes" becomes "10-minute timeout". */
 export function timeoutName(durationMs: number): string {
-  return `${durationName(durationMs)?.replace(/s$/, "")} timeout`;
+  return `${durationName(durationMs)?.replace(/s$/, "").replace(" ", "-")} timeout`;
 }
 
 /** An error whose message is safe to show to the command user. */
@@ -405,6 +404,11 @@ export async function recordModerationCase(guild: Guild, input: ModerationCaseIn
     return null;
   });
 
+  // Discord only sees that the bot did it, so the person behind it is counted here.
+  if (input.action === "ban" || input.action === "kick") {
+    trackNukeAction(guild, input.moderatorId, "removeMember");
+  }
+
   await sendModerationLog(guild, saved ?? input);
 
   if (input.action === "unban") {
@@ -448,15 +452,6 @@ export function hasTimeoutOf(member: GuildMember, timeoutMs: number): boolean {
   return (member.communicationDisabledUntilTimestamp ?? 0) >= Date.now() + timeoutMs - minute;
 }
 
-/** The lowest board in HR or over that someone has, because a ping to an empty role reaches nobody. */
-async function hrRoleToPing(guild: Guild): Promise<string | undefined> {
-  const members = await getAllMembers(guild);
-
-  return chainOfCommand
-    .filter(({ name, roleId }) => name.startsWith("Board of ") && staffPermissions.moderationAllowedRoles.includes(roleId))
-    .find(({ roleId }) => members.some((member) => !member.user.bot && member.roles.cache.has(roleId)))?.roleId;
-}
-
 async function sendAlmostBannedAlert(guild: Guild, userId: string, count: number): Promise<void> {
   const channel = await guild.channels.fetch(moderationLogChannelId);
 
@@ -464,18 +459,14 @@ async function sendAlmostBannedAlert(guild: Guild, userId: string, count: number
     throw new Error("The moderation log channel cannot be used.");
   }
 
-  const roleId = await hrRoleToPing(guild).catch((error: unknown) => {
-    logger.warn("Could not find an HR role to ping", error);
-    return undefined;
-  });
-
   await channel.send({
     content: [
-      `${roleId ? `<@&${roleId}> ` : ""}<@${userId}> is almost banned.`,
-      `They have **${count} of ${timeoutBanCount} timeouts**. At ${timeoutBanCount} the bot bans them permanently.`,
+      hrBoardRoleIds.map((roleId) => `<@&${roleId}>`).join(" "),
+      `<@${userId}> is almost banned.`,
+      `They have **${count} of ${timeoutBanCount} timeouts**. At ${timeoutBanCount}, the bot will ban them permanently.`,
       "Talk to them now, or see their cases with `/modlookup`."
     ].join("\n"),
-    allowedMentions: { roles: roleId ? [roleId] : [] }
+    allowedMentions: { roles: hrBoardRoleIds }
   });
 }
 
@@ -514,10 +505,10 @@ async function punishRepeatedCases(guild: Guild, saved: ModerationCaseDocument):
   return moderateAutomatically(member, "timeout", `Reached ${count} active warnings.`, timeoutMs);
 }
 
-/** Same as /warn, /timeout and /ban, but done by the bot itself. Returns true when the member ended up banned. */
+/** Same as /warn, /timeout, /kick and /ban, but done by the bot itself. Returns true when the member ended up banned. */
 export async function moderateAutomatically(
   member: GuildMember,
-  actionName: "warn" | "timeout" | "ban",
+  actionName: "warn" | "timeout" | "kick" | "ban",
   reason: string,
   durationMs: number | null = null
 ): Promise<boolean> {

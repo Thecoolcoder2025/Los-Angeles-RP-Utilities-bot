@@ -357,7 +357,7 @@ export const activityCheckCommand: SlashCommand = {
     const snapshot = await collectStaffSnapshot(interaction.guild);
 
     if (snapshot.staffUserIds.length === 0) {
-      await interaction.editReply(asMessageEditOptions(errorContainer("ACTIVITY CHECK", "No staff members were found from the configured staff roles.")));
+      await interaction.editReply(asMessageEditOptions(errorContainer("ACTIVITY CHECK", "No staff members with the configured staff roles were found.")));
       return;
     }
 
@@ -365,7 +365,7 @@ export const activityCheckCommand: SlashCommand = {
 
     if (!durationMs) {
       await interaction.editReply(
-        asMessageEditOptions(errorContainer("Activity Check", "Use a valid duration like `30m`, `2h`, `1d`, or `1w`. Max is `4w`."))
+        asMessageEditOptions(errorContainer("Activity Check", "Use a valid duration like `30m`, `2h`, `1d`, or `1w`. The maximum is `4w`."))
       );
       return;
     }

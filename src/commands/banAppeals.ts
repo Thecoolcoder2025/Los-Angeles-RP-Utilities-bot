@@ -120,7 +120,7 @@ async function checkAppeal(client: Client, guildId: string | undefined, userId: 
   }
 
   if (appeal?.status === "Pending") {
-    return { message: "Your ban appeal has not been answered yet. You get a DM when it is." };
+    return { message: "Your ban appeal has not been answered yet. You will get a DM when it has." };
   }
 
   // A denied appeal for an older ban does not stop them from appealing a new one.
@@ -214,7 +214,7 @@ export async function ensureAppealPanel(client: Client<true>): Promise<void> {
           "## Ban Appeals",
           `Were you banned from **${escapeMarkdown(guild.name)}**? Press the button and fill in the form.`,
           "",
-          "You get the answer in a DM, so keep your DMs open. You can also press the button again to see it.",
+          "You will get the answer in a DM, so keep your DMs open. You can also press the button again to see it.",
           `If your appeal is denied, you must wait ${banAppealWaitMs / 86_400_000} days before you can appeal again.`
         ].join("\n")
       )
@@ -326,7 +326,7 @@ export const banAppealFormHandler: ModalHandler = {
       throw error;
     }
 
-    await reply("Your ban appeal has been sent. You get a DM with the answer. You can also press **Appeal Ban** again to see it.");
+    await reply("Your ban appeal has been sent. You will get a DM with the answer. You can also press **Appeal Ban** again to see it.");
   }
 };
 
@@ -345,7 +345,7 @@ function decisionProblem(member: GuildMember, appeal: BanAppealDocument | null) 
   }
 
   if (appeal.bannedBy === member.id && !hasAnyRole(member, foundershipAndAboveRoleIds)) {
-    return errorContainer(title, "You gave this ban, so someone else must answer the appeal.");
+    return errorContainer(title, "You issued this ban, so someone else must answer the appeal.");
   }
 
   return null;

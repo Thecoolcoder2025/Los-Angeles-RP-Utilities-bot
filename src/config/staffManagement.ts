@@ -152,6 +152,10 @@ function roleIdsAtOrAbove(rankName: string): string[] {
 }
 
 export const internalAffairsAndAboveRoleIds = roleIdsAtOrAbove("Board of Internal Affairs");
+// The "Board of ..." roles in HR and over. All of them are pinged in raid, nuke and almost banned alerts.
+export const hrBoardRoleIds = chainOfCommand
+  .filter(({ name, roleId }) => name.startsWith("Board of ") && internalAffairsAndAboveRoleIds.includes(roleId))
+  .map(({ roleId }) => roleId);
 export const boardOfModerationAndAboveRoleIds = roleIdsAtOrAbove("Board of Moderation");
 export const administrationAndAboveRoleIds = roleIdsAtOrAbove("Board of Administration");
 export const managementAndAboveRoleIds = roleIdsAtOrAbove("Board of Management");
@@ -251,6 +255,48 @@ export const warningTimeouts = [
 export const timeoutBanCount = 9;
 // At this many timeouts, HR is pinged in the mod log so they can talk to the member before the ban.
 export const timeoutAlertCount = 7;
+// "nuke-logs". Anti-nuke and anti-raid alerts are posted here.
+export const securityLogChannelId = "1530894351910305824";
+
+export type NukeAction =
+  | "channelDelete"
+  | "roleDelete"
+  | "channelCreate"
+  | "roleCreate"
+  | "webhookCreate"
+  | "removeMember"
+  | "prune";
+// Someone who does this many of one thing within this time loses their staff roles. The server owner is never stopped.
+export const nukeWindowMs = 60_000;
+export const nukeLimits: Record<NukeAction, { limit: number; label: string }> = {
+  channelDelete: { limit: 5, label: "Deleted channels" },
+  roleDelete: { limit: 5, label: "Deleted roles" },
+  channelCreate: { limit: 10, label: "Created channels" },
+  roleCreate: { limit: 10, label: "Created roles" },
+  webhookCreate: { limit: 5, label: "Created webhooks" },
+  removeMember: { limit: 5, label: "Banned or kicked members" },
+  prune: { limit: 1, label: "Pruned members" }
+};
+// The bots on the server. They only give an alert, so for example a Xenon backup is not stopped. Other bots are kicked.
+export const trustedBotIds = [
+  "416358583220043796", // Xenon
+  "497196352866877441", // Circle
+  "500658624109084682", // Emoji.gg
+  "530082442967646230", // Giveaway Boat
+  "536991182035746816", // Wick
+  "792842038332358656", // Discohook Utils
+  "1043430551601811456", // Melonly
+  "1462820530326474883", // CADLY
+  "1573026758364758031" // Tropical CAD
+];
+
+// This many people joining within this time is a raid. Invites are paused, and new accounts are kicked in raid mode.
+export const raidJoinCount = 10;
+export const raidJoinWindowMs = 60_000;
+export const raidModeMs = 10 * 60_000;
+export const raidInvitePauseMs = 60 * 60_000;
+export const raidMinAccountAgeMs = 7 * 24 * 60 * 60_000;
+
 // A report about the week is posted here every Sunday at 18:00.
 export const weeklyReportChannelId = "1588526951901954129";
 

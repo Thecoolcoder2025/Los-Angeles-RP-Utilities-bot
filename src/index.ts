@@ -21,6 +21,8 @@ import {
   asMessageEditOptions,
   errorContainer
 } from "./utils/containers.js";
+import { startAntiNuke } from "./utils/antiNuke.js";
+import { startAntiRaid } from "./utils/antiRaid.js";
 import { startAutomod } from "./utils/automod.js";
 import { ensureBotDescription } from "./utils/botDescription.js";
 import { sendCommandUsageLog, sendComponentUsageLog, sendModalUsageLog } from "./utils/commandLogs.js";
@@ -32,7 +34,7 @@ import { startWelcomeMessages } from "./utils/welcome.js";
 dns.setDefaultResultOrder("ipv4first");
 
 const client = new Client({
-  intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMessages, GatewayIntentBits.GuildMembers, GatewayIntentBits.AutoModerationExecution, GatewayIntentBits.MessageContent]
+  intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMessages, GatewayIntentBits.GuildMembers, GatewayIntentBits.AutoModerationExecution, GatewayIntentBits.MessageContent, GatewayIntentBits.GuildModeration]
 });
 
 client.once(Events.ClientReady, (readyClient) => {
@@ -43,6 +45,8 @@ client.once(Events.ClientReady, (readyClient) => {
   });
 
   startMemberStatus(readyClient);
+  startAntiNuke(readyClient);
+  startAntiRaid(readyClient);
   startWelcomeMessages(readyClient);
   startAutomod(readyClient);
   void ensureAppealPanel(readyClient).catch((error) => {

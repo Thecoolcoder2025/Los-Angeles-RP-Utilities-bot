@@ -94,7 +94,7 @@ const groups: HelpGroup[] = [
     commandNames: ["erlc players", "erlc player-check", "erlc vehicles", "erlc logs"]
   },
   {
-    title: "ER:LC In-game Commands",
+    title: "ER:LC In-Game Commands",
     access: "Depends on the in-game command",
     commandNames: ["erlc run"],
     note: [

@@ -117,7 +117,7 @@ export const adminCheckCommand: SlashCommand = {
         .addTextDisplayComponents(text(`## ${title}`))
         .addSeparatorComponents(new SeparatorBuilder())
         .addTextDisplayComponents(
-          text(`### Roles with admin (${roles.length})\n${list(roles.map((role) => `<@&${role.id}> - ${role.members.size} member(s)`))}`)
+          text(`### Roles with admin (${roles.length})\n${list(roles.map((role) => `<@&${role.id}> - ${role.members.size} ${role.members.size === 1 ? "member" : "members"}`))}`)
         )
         .addSeparatorComponents(new SeparatorBuilder())
         .addTextDisplayComponents(text(`### Members with admin (${people.length})\n${list(people.map(memberLine))}`))

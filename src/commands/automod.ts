@@ -12,6 +12,11 @@ import {
   automodRules,
   caseExpiryMs,
   foundershipPingBypassRoleId,
+  nukeLimits,
+  nukeWindowMs,
+  raidJoinCount,
+  raidJoinWindowMs,
+  raidMinAccountAgeMs,
   spamCapsMinLetters,
   spamCapsShare,
   spamEmojiCount,
@@ -71,7 +76,7 @@ async function automodContainer(guild: Guild): Promise<ContainerBuilder> {
     count("ban")
   ]);
   const sections = [
-    "## AutoMod\nWhat the bot and Discord block by themselves.",
+    "## AutoMod\nWhat the bot and Discord block automatically.",
     [
       "### Rules",
       [
@@ -85,15 +90,21 @@ async function automodContainer(guild: Guild): Promise<ContainerBuilder> {
         ]
           .map((line) => `- ${line}`)
           .join("\n")}\nPunishment: Messages deleted and a warning in the chat. ${spamPunishCount} times in ${spamPunishWindowMs / 60_000} minutes: ${timeoutName(spamTimeoutMs)} and a warning`,
-        `**Foundership pings:** On\nPinging Foundership, not in tickets. Staff and <@&${foundershipPingBypassRoleId}> can do it.\nPunishment: Warning`
+        `**Foundership pings:** On\nPinging Foundership outside tickets. Staff and <@&${foundershipPingBypassRoleId}> are allowed to.\nPunishment: Warning`
       ].join("\n\n")
     ].join("\n"),
     [
       "### Punishments",
       ...warningTimeouts.map(({ warnings: amount, timeoutMs }) => `**${amount} warnings:** ${timeoutName(timeoutMs)}`),
-      `**${timeoutAlertCount} timeouts:** HR is told`,
+      `**${timeoutAlertCount} timeouts:** HR is alerted`,
       `**${timeoutBanCount} timeouts:** Permanent ban`,
       `Warnings and timeouts stop counting after ${expiryDays} days. Warnings from \`/warn\` and timeouts from \`/timeout\` count too.`
+    ].join("\n"),
+    [
+      "### Anti-Nuke and Anti-Raid",
+      `**Anti-nuke:** Staff who do one of these within ${nukeWindowMs / 1_000} seconds lose their staff roles:`,
+      ...Object.values(nukeLimits).map(({ limit, label }) => `- ${label}: ${limit}`),
+      `**Anti-raid:** When ${raidJoinCount} people join within ${raidJoinWindowMs / 1_000} seconds, invites are paused and accounts less than ${raidMinAccountAgeMs / 86_400_000} days old are kicked.`
     ].join("\n"),
     [
       `### Given by the bot in the last ${expiryDays} days`,

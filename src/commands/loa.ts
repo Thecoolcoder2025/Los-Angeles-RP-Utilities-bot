@@ -36,8 +36,8 @@ import { getAllMembers } from "../utils/members.js";
 import type { SlashCommand } from "./types.js";
 
 const title = "Leave of Absence";
-const invalidDate = "Write the end date like `31/01/2027`, `7d` or `2w`. It must be in the future and at most 1 year away.";
-const endDateDescription = "When the leave ends. Example: 31/01/2027 (day/month/year), 7d or 2w.";
+const invalidDate = "Write the end date like `31/01/2027`, `7d`, or `2w`. It must be in the future and at most 1 year away.";
+const endDateDescription = "When the leave ends. Example: 31/01/2027 (day/month/year), 7d, or 2w.";
 // Discord allows 4000 characters of text in one message.
 const maxListLength = 3500;
 
@@ -329,7 +329,7 @@ export const loaDecisionHandler: ComponentHandler = {
     const member = await fetchLoaMember(guild, loa.userId);
 
     if (accepted && (!member || !getHighestStaffRank(member))) {
-      await deny("This person is not staff anymore, so the request cannot be accepted. You can deny it.");
+      await deny("This person is no longer staff, so the request cannot be accepted. You can deny it.");
       return;
     }
 

@@ -13,6 +13,7 @@ import {
 import { env } from "../config/env.js";
 import { welcomeChannelId } from "../config/staffManagement.js";
 import { logger } from "../logger.js";
+import { isRaidActive } from "./antiRaid.js";
 import { asMessageCreateOptionsWithUserMentions } from "./containers.js";
 import { getAllMembers } from "./members.js";
 
@@ -64,7 +65,8 @@ async function sendWelcome(member: GuildMember): Promise<void> {
 /** Posts a welcome message when a person joins the server. */
 export function startWelcomeMessages(client: Client<true>): void {
   client.on(Events.GuildMemberAdd, (member) => {
-    if (member.user.bot || (env.discordGuildId && member.guild.id !== env.discordGuildId)) {
+    // A raid must not fill the chat with welcome messages.
+    if (isRaidActive() || member.user.bot || (env.discordGuildId && member.guild.id !== env.discordGuildId)) {
       return;
     }
 

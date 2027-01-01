@@ -122,7 +122,7 @@ async function infoContainer(guild: Guild | null) {
     `> **Join Code:** \`${server.JoinKey ?? "Unknown"}\``,
     "### Players",
     `> **Current Players:** \`${server.CurrentPlayers ?? players.length}/${server.MaxPlayers ?? "Unknown"}\``,
-    `> **Queue:** \`${server.Queue?.length ?? 0} players\``,
+    `> **Queue:** \`${server.Queue?.length ?? 0} ${server.Queue?.length === 1 ? "player" : "players"}\``,
     `> **Staff Online:** \`${countStaffOnline(players)}\``,
     `> **On Duty:** \`${onDuty ?? "Unknown"}\``
   ].join("\n");
@@ -413,7 +413,7 @@ export const erlcCommand: SlashCommand = {
     .addSubcommand((subcommand) =>
       subcommand
         .setName("run")
-        .setDescription("Run an in-game command through ER:LC API.")
+        .setDescription("Run an in-game command through the ER:LC API.")
         .addStringOption((option) =>
           option
             .setName("command")
@@ -444,7 +444,7 @@ export const erlcCommand: SlashCommand = {
               new ContainerBuilder()
                 .addTextDisplayComponents(
                   text(
-                    `## In-game Command\n**Status:** ${result}\n**Tier:** ${tierLabel(tier)}\n**Command:** \`${truncate(command, 180)}\``
+                    `## In-Game Command\n**Status:** ${result}\n**Tier:** ${tierLabel(tier)}\n**Command:** \`${truncate(command, 180)}\``
                   )
                 )
             )

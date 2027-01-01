@@ -337,7 +337,7 @@ async function sessionInfoPayload(state: SessionDocument) {
   const statusButtonLabel = state.status === "ONLINE" ? "Session Online" : "Session Offline";
   const introLines = [
     "## Session Info",
-    "> Our sessions are hosted by our **SHRs**. We like to see you.",
+    "> Our sessions are hosted by our **SHRs**. We would love to see you there!",
     `> **Last Updated:** ${toDiscordTimestamp(new Date(), "R")}`
   ];
   const serverLines = [
@@ -349,7 +349,7 @@ async function sessionInfoPayload(state: SessionDocument) {
 
   if (state.status === "ONLINE" && state.currentSession) {
     statusLines.push(
-      `**In-game Players:** ${live.players}`,
+      `**In-Game Players:** ${live.players}`,
       `**Currently Moderating:** ${live.moderating}`,
       `**In-Queue Players:** ${live.queue}`,
       "",
@@ -949,7 +949,7 @@ export const sessionComponentHandler: ComponentHandler = {
       await interaction.update(
         confirmPayload({
           title: "End Session?",
-          description: "Are you sure you want to shutdown the current session?",
+          description: "Are you sure you want to shut down the current session?",
           confirmCustomId: "session-confirm-shutdown"
         })
       );
@@ -960,7 +960,7 @@ export const sessionComponentHandler: ComponentHandler = {
       const result = await shutdownSession({ guildId: interaction.guildId, endedBy: interaction.user.id });
 
       if (!result) {
-        await replySessionError(interaction, "There is no online session to shutdown.");
+        await replySessionError(interaction, "There is no online session to shut down.");
         return;
       }
 

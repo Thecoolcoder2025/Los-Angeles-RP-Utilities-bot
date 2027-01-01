@@ -13,7 +13,7 @@ import { logger } from "../logger.js";
 import { sendInfractionDm } from "../utils/staffNotifications.js";
 import { getHighestStaffRank } from "./permissions.js";
 
-const reason = "Did not react to activity check.";
+const reason = "Did not respond to the activity check.";
 
 export async function fetchMember(guild: Guild, userId: string): Promise<GuildMember | null> {
   try {

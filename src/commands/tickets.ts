@@ -99,7 +99,7 @@ const ticketTypes: Record<TicketType, TicketTypeInfo> = {
     supportRoleId: ticketHrSupportRoleId,
     categoryId: ticketHrCategoryId,
     handledBy: "High Rank",
-    topics: ["Submitting a Report on a Staff Member", "Server Misconduct", "HR Questions", "Staff Fass and Transfer"]
+    topics: ["Submitting a Report on a Staff Member", "Server Misconduct", "HR Questions", "Staff Fast Pass and Transfer"]
   },
   leadership: {
     label: "Leadership Support",
@@ -178,8 +178,8 @@ function ticketRulesText(): string {
     "- Ensure you open the correct ticket for your inquiry.",
     "- Provide all the necessary information inside the ticket.",
     "- Do not share or leak any information from within a ticket.",
-    "- Avoid unnecessary ticket creations.",
-    "- Refrain from pinging members of support in your ticket."
+    "- Avoid creating unnecessary tickets.",
+    "- Refrain from pinging members of the support team in your ticket."
   ].join("\n");
 }
 
@@ -325,7 +325,7 @@ function closeRequestPayload(ticket: TicketDocument, requestedBy: string, reason
       text(
         [
           "## Close Request",
-          `<@${requestedBy}> requested this ticket to be closed.`,
+          `<@${requestedBy}> requested that this ticket be closed.`,
           "",
           `**Ticket Owner:** <@${ticket.ownerId}>`,
           `**Claimed By:** ${ticket.claimedBy ? `<@${ticket.claimedBy}>` : "Not claimed"}`,
@@ -1050,7 +1050,7 @@ export const userDeleteCommand: SlashCommand = {
 export const closeRequestCommand: SlashCommand = {
   data: new SlashCommandBuilder()
     .setName("close-request")
-    .setDescription("Request this ticket to be closed.")
+    .setDescription("Request that this ticket be closed.")
     .addStringOption((option) =>
       option
         .setName("reason")

@@ -49,7 +49,7 @@ export const nickCommand: SlashCommand = {
 
     if (!targetMember.manageable) {
       await interaction.editReply(
-        asMessageEditOptions(errorContainer("NICKNAME", "I cannot change that member's nickname because of Discord role hierarchy."))
+        asMessageEditOptions(errorContainer("NICKNAME", "I cannot change that member's nickname because of the Discord role hierarchy."))
       );
       return;
     }

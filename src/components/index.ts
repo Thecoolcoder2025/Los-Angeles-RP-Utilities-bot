@@ -13,6 +13,8 @@ import {
   massPromotionStaffHandler
 } from "../commands/masspromotion.js";
 import { banAppealDecisionHandler, banAppealOpenHandler } from "../commands/banAppeals.js";
+import { antiNukeRestoreHandler } from "../utils/antiNuke.js";
+import { antiRaidEndHandler } from "../utils/antiRaid.js";
 import { erlcInfoRefreshHandler } from "../commands/erlc.js";
 import { infractionsPageHandler } from "../commands/infractions.js";
 import { loaDecisionHandler } from "../commands/loa.js";
@@ -35,6 +37,8 @@ import type { ComponentHandler } from "./types.js";
 export const componentHandlers: ComponentHandler[] = [
   activityCheckDetailsHandler,
   activityCheckRespondHandler,
+  antiNukeRestoreHandler,
+  antiRaidEndHandler,
   banAppealOpenHandler,
   banAppealDecisionHandler,
   massInfractStaffHandler,

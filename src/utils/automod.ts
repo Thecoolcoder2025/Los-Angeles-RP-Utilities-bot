@@ -55,7 +55,7 @@ function enqueue(userId: string, task: () => Promise<void>): void {
 /** Shows a short message in the chat and deletes it again. */
 async function sendChatWarning(channel: GuildTextBasedChannel | null, userId: string, warning: string): Promise<void> {
   try {
-    const message = await channel?.send({ content: `<@${userId}> ${warning}`, allowedMentions: { users: [userId] } });
+    const message = await channel?.send({ content: `<@${userId}>, ${warning}`, allowedMentions: { users: [userId] } });
 
     if (message) {
       // It may already be deleted by someone else.
@@ -229,7 +229,7 @@ async function punishMember(
 
   // That was one timeout too many, so a warning makes no sense anymore.
   if (banned) {
-    await sendChatWarning(channel, member.id, "has been banned for too many timeouts.");
+    await sendChatWarning(channel, member.id, "you have been banned for too many timeouts.");
     return;
   }
 
