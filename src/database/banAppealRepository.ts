@@ -18,6 +18,8 @@ export type BanAppealDocument = {
   decidedBy?: string;
   decisionReason?: string;
   decidedAt?: Date;
+  /** Denied with the Blacklist button. */
+  blacklisted?: boolean;
 };
 
 export type AppealBlacklistDocument = {
@@ -99,7 +101,7 @@ export async function findLatestBanAppeal(guildId: string, userId: string): Prom
 /** Returns null when someone else already answered the appeal. */
 export async function decideBanAppeal(
   appealNumber: number,
-  decision: Required<Pick<BanAppealDocument, "status" | "decidedBy" | "decisionReason" | "decidedAt">>
+  decision: Required<Pick<BanAppealDocument, "status" | "decidedBy" | "decisionReason" | "decidedAt" | "blacklisted">>
 ): Promise<BanAppealDocument | null> {
   return collection().findOneAndUpdate(
     { appealNumber, status: "Pending" },
@@ -108,11 +110,11 @@ export async function decideBanAppeal(
   );
 }
 
-/** Opens the appeal again when the unban failed. */
+/** Opens the appeal again when the unban or the blacklist failed. */
 export async function reopenBanAppeal(appealNumber: number): Promise<void> {
   await collection().updateOne(
     { appealNumber },
-    { $set: { status: "Pending" }, $unset: { decidedBy: "", decisionReason: "", decidedAt: "" } }
+    { $set: { status: "Pending" }, $unset: { decidedBy: "", decisionReason: "", decidedAt: "", blacklisted: "" } }
   );
 }
 

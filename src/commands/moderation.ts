@@ -33,7 +33,7 @@ import {
   confirmationContainer,
   type ModerationCaseView
 } from "../utils/containers.js";
-import { banAppealButton } from "../utils/banAppealButton.js";
+import { appealServerButton } from "../utils/banAppealButton.js";
 import { emojis } from "../utils/emojis.js";
 import { getAllMembers } from "../utils/members.js";
 import type { SlashCommand } from "./types.js";
@@ -355,7 +355,7 @@ async function sendActionDm(
 
     return await input.user.send({
       content: lines.join("\n"),
-      components: canAppeal ? [banAppealButton(input.guild.id)] : [],
+      components: canAppeal ? [appealServerButton()] : [],
       allowedMentions: { parse: [] }
     });
   } catch (error) {

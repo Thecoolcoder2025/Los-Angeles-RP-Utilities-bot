@@ -2,6 +2,7 @@ import dns from "node:dns";
 import { Client, Events, GatewayIntentBits, MessageFlags } from "discord.js";
 import { restoreActivityCheckTimers } from "./commands/activity-check.js";
 import { startActivityCheckReminderTimer } from "./staff/activityCheckReminders.js";
+import { ensureAppealPanel } from "./commands/banAppeals.js";
 import { commandMap } from "./commands/index.js";
 import { componentHandlerMap } from "./components/index.js";
 import { env } from "./config/env.js";
@@ -44,6 +45,9 @@ client.once(Events.ClientReady, (readyClient) => {
   startMemberStatus(readyClient);
   startWelcomeMessages(readyClient);
   startAutomod(readyClient);
+  void ensureAppealPanel(readyClient).catch((error) => {
+    logger.error("Could not post the ban appeal button", error);
+  });
   startWeeklyReport(readyClient);
   startTemporaryBanTimer(readyClient);
   startLoaTimer(readyClient);

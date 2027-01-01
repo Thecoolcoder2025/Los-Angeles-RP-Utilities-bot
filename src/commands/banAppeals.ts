@@ -11,19 +11,23 @@ import {
   TextDisplayBuilder,
   TextInputBuilder,
   TextInputStyle,
+  escapeMarkdown,
   type Client,
   type Guild,
   type GuildBan,
   type GuildMember
 } from "discord.js";
 import type { ComponentHandler } from "../components/types.js";
+import { env } from "../config/env.js";
 import {
+  appealServerChannelId,
   banAppealChannelId,
   banAppealWaitMs,
   foundershipAndAboveRoleIds,
   serverInviteUrl
 } from "../config/staffManagement.js";
 import {
+  addToAppealBlacklist,
   createBanAppeal,
   decideBanAppeal,
   deleteBanAppeal,
@@ -38,7 +42,7 @@ import { countModerationCasesByUserId, findLatestCase } from "../database/modera
 import { logger } from "../logger.js";
 import type { ModalHandler } from "../modals/types.js";
 import { canUseModeration, hasAnyRole } from "../staff/permissions.js";
-import { banAppealOpenPrefix } from "../utils/banAppealButton.js";
+import { banAppealButton, banAppealOpenPrefix } from "../utils/banAppealButton.js";
 import {
   asMessageCreateOptions,
   asMessageEditOptions,
@@ -46,6 +50,7 @@ import {
   errorContainer,
   noPermissionContainer
 } from "../utils/containers.js";
+import { emojis } from "../utils/emojis.js";
 import { toDiscordTimestamp } from "../utils/discordTime.js";
 import { recordModerationCase } from "./moderation.js";
 
@@ -115,7 +120,7 @@ async function checkAppeal(client: Client, guildId: string | undefined, userId: 
   }
 
   if (appeal?.status === "Pending") {
-    return { message: "Your ban appeal has not been answered yet. Press the button again later to see the answer." };
+    return { message: "Your ban appeal has not been answered yet. You get a DM when it is." };
   }
 
   // A denied appeal for an older ban does not stop them from appealing a new one.
@@ -144,7 +149,7 @@ function appealPayload(appeal: BanAppealDocument, caseCount: number) {
           `**Ban Reason:** ${appeal.banReason}`,
           ...(appeal.bannedBy ? [`**Banned By:** <@${appeal.bannedBy}>`] : []),
           `**Cases:** ${caseCount}, see \`/modlookup\``,
-          `**Status:** ${appeal.status}`
+          `**Status:** ${appeal.status}${appeal.blacklisted ? " and blacklisted" : ""}`
         ].join("\n")
       )
     )
@@ -168,7 +173,11 @@ function appealPayload(appeal: BanAppealDocument, caseCount: number) {
         new ButtonBuilder()
           .setCustomId(`${decisionPrefix}:deny:${appeal.appealNumber}`)
           .setLabel("Deny")
-          .setStyle(ButtonStyle.Danger)
+          .setStyle(ButtonStyle.Danger),
+        new ButtonBuilder()
+          .setCustomId(`${decisionPrefix}:blacklist:${appeal.appealNumber}`)
+          .setLabel("Blacklist")
+          .setStyle(ButtonStyle.Secondary)
       )
     );
   }
@@ -176,7 +185,73 @@ function appealPayload(appeal: BanAppealDocument, caseCount: number) {
   return { components: [container], flags: MessageFlags.IsComponentsV2 as const };
 }
 
-/** The button in the ban DM. */
+/** Posts the message with the button in the appeal server, if it is not there already. */
+export async function ensureAppealPanel(client: Client<true>): Promise<void> {
+  const guild = env.discordGuildId ? client.guilds.cache.get(env.discordGuildId) : undefined;
+  const channel = await client.channels.fetch(appealServerChannelId);
+
+  if (!guild || !channel?.isSendable()) {
+    throw new Error("The server or the appeal channel could not be found.");
+  }
+
+  const button = banAppealButton(guild.id);
+  const messages = await channel.messages.fetch({ limit: 50 });
+
+  // The button is inside a container, so the whole message is searched for its ID.
+  if (
+    messages.some(
+      ({ author, components }) =>
+        author.id === client.user.id && JSON.stringify(components).includes(`${banAppealOpenPrefix}:${guild.id}`)
+    )
+  ) {
+    return;
+  }
+
+  const container = new ContainerBuilder()
+    .addTextDisplayComponents(
+      text(
+        [
+          "## Ban Appeals",
+          `Were you banned from **${escapeMarkdown(guild.name)}**? Press the button and fill in the form.`,
+          "",
+          "You get the answer in a DM, so keep your DMs open. You can also press the button again to see it.",
+          `If your appeal is denied, you must wait ${banAppealWaitMs / 86_400_000} days before you can appeal again.`
+        ].join("\n")
+      )
+    )
+    .addSeparatorComponents(new SeparatorBuilder())
+    .addActionRowComponents(button);
+
+  await channel.send(asMessageCreateOptions({ components: [container], flags: MessageFlags.IsComponentsV2 }));
+  logger.info("Ban appeal button posted", { channelId: channel.id });
+}
+
+/** The answer does not stop anything if it cannot be delivered, because the button shows it too. */
+async function sendDecisionDm(guild: Guild, appeal: BanAppealDocument): Promise<boolean> {
+  const accepted = appeal.status === "Accepted";
+
+  try {
+    const user = await guild.client.users.fetch(appeal.userId);
+    await user.send({
+      content: [
+        `${emojis.banned} Your ban appeal in **${escapeMarkdown(guild.name)}** was ${accepted ? "accepted" : "denied"}.`,
+        `**Reason:** ${appeal.decisionReason}`,
+        accepted
+          ? `You can join again: ${serverInviteUrl}`
+          : appeal.blacklisted
+            ? "You cannot appeal again."
+            : `You can appeal again ${toDiscordTimestamp(new Date(Date.now() + banAppealWaitMs), "R")}.`
+      ].join("\n"),
+      allowedMentions: { parse: [] }
+    });
+    return true;
+  } catch (error) {
+    logger.warn("Ban appeal DM could not be sent", { userId: appeal.userId, error });
+    return false;
+  }
+}
+
+/** The button in the appeal server. */
 export const banAppealOpenHandler: ComponentHandler = {
   customId: banAppealOpenPrefix,
   match: (customId) => customId.startsWith(`${banAppealOpenPrefix}:`),
@@ -185,7 +260,11 @@ export const banAppealOpenHandler: ComponentHandler = {
     const check = await checkAppeal(interaction.client, guildId, interaction.user.id);
 
     if (check.message !== null) {
-      await interaction.reply({ content: check.message, allowedMentions: { parse: [] } });
+      await interaction.reply({
+        content: check.message,
+        allowedMentions: { parse: [] },
+        ...(interaction.inGuild() ? { flags: MessageFlags.Ephemeral as const } : {})
+      });
       return;
     }
 
@@ -205,7 +284,7 @@ export const banAppealFormHandler: ModalHandler = {
   customId: formPrefix,
   match: (customId) => customId.startsWith(`${formPrefix}:`),
   async execute(interaction) {
-    await interaction.deferReply();
+    await interaction.deferReply(interaction.inGuild() ? { flags: MessageFlags.Ephemeral } : {});
     const reply = (content: string) => interaction.editReply({ content, allowedMentions: { parse: [] } });
     const check = await checkAppeal(interaction.client, interaction.customId.split(":")[1], interaction.user.id);
 
@@ -247,7 +326,7 @@ export const banAppealFormHandler: ModalHandler = {
       throw error;
     }
 
-    await reply("Your ban appeal has been sent. Press **Appeal Ban** again later to see the answer.");
+    await reply("Your ban appeal has been sent. You get a DM with the answer. You can also press **Appeal Ban** again to see it.");
   }
 };
 
@@ -298,7 +377,9 @@ export const banAppealDecisionHandler: ComponentHandler = {
     await interaction.showModal(
       new ModalBuilder()
         .setCustomId(`${decisionFormPrefix}:${decision}:${appealNumber}`)
-        .setTitle(decision === "accept" ? "Accept Ban Appeal" : "Deny Ban Appeal")
+        .setTitle(
+          decision === "accept" ? "Accept Ban Appeal" : decision === "blacklist" ? "Deny and Blacklist" : "Deny Ban Appeal"
+        )
         .addComponents(textInput("reason", "Reason (the user can see it)", 3, 300))
     );
   }
@@ -318,6 +399,7 @@ export const banAppealDecisionFormHandler: ModalHandler = {
     const [, decision, number] = interaction.customId.split(":");
     const appealNumber = Number(number);
     const accepted = decision === "accept";
+    const blacklisted = decision === "blacklist";
     const problem = decisionProblem(await guild.members.fetch(user.id), await findBanAppeal(guild.id, appealNumber));
 
     if (problem) {
@@ -330,7 +412,8 @@ export const banAppealDecisionFormHandler: ModalHandler = {
       status: accepted ? "Accepted" : "Denied",
       decidedBy: user.id,
       decisionReason: reason,
-      decidedAt: new Date()
+      decidedAt: new Date(),
+      blacklisted
     });
 
     if (!appeal) {
@@ -352,21 +435,41 @@ export const banAppealDecisionFormHandler: ModalHandler = {
       }
     }
 
+    if (blacklisted) {
+      try {
+        // They may already be blacklisted with /appeal-blacklist.
+        await addToAppealBlacklist({
+          guildId: guild.id,
+          userId: appeal.userId,
+          reason,
+          addedBy: user.id,
+          createdAt: new Date()
+        });
+      } catch (error) {
+        await reopenBanAppeal(appealNumber);
+        logger.error("Could not blacklist after a ban appeal", { appealNumber, error });
+        await interaction.editReply(asMessageEditOptions(errorContainer(title, "The user could not be blacklisted. Try again.")));
+        return;
+      }
+    }
+
+    const result = accepted
+      ? "was accepted and they are unbanned"
+      : blacklisted
+        ? "was denied and they can no longer appeal"
+        : "was denied";
     await interaction.editReply(
-      asMessageEditOptions(
-        confirmationContainer(
-          accepted ? `<@${appeal.userId}>'s appeal was accepted and they are unbanned.` : `<@${appeal.userId}>'s appeal was denied.`
-        )
-      )
+      asMessageEditOptions(confirmationContainer(`<@${appeal.userId}>'s appeal ${result}.`))
     );
+    const dmSent = await sendDecisionDm(guild, appeal);
     await recordModerationCase(guild, {
       guildId: guild.id,
-      action: accepted ? "unban" : "banappealdenied",
+      action: accepted ? "unban" : blacklisted ? "appealblacklist" : "banappealdenied",
       userId: appeal.userId,
       moderatorId: user.id,
       reason: `${reason} (ban appeal #${appealNumber})`,
       durationMs: null,
-      dmSent: null,
+      dmSent,
       createdAt: new Date()
     });
 

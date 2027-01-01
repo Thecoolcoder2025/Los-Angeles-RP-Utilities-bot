@@ -190,6 +190,10 @@ export const activityCheckInfractionType = "Strike";
 export const moderationLogChannelId = "1587934717779517450";
 // Ban appeals are posted here.
 export const banAppealChannelId = "1588530078072049664";
+// Discord does not send button presses from banned people, unless they share another server with the bot.
+// So they appeal in this channel in "New York Roleplay | Appeals". The link is in the ban DM and must never expire.
+export const appealServerChannelId = "1588538617859543102";
+export const appealServerInviteUrl = "https://discord.gg/2m5K5FkZC2";
 // How long someone must wait after a denied ban appeal.
 export const banAppealWaitMs = 14 * 24 * 60 * 60_000;
 // Shown to people whose ban appeal was accepted.
