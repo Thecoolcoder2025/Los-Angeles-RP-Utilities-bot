@@ -5,7 +5,7 @@ import {
   TextDisplayBuilder,
   type Client
 } from "discord.js";
-import { automodRules, foundershipPingReason, weeklyReportChannelId } from "../config/staffManagement.js";
+import { automodRules, foundershipPingReason, spamReason, weeklyReportChannelId } from "../config/staffManagement.js";
 import { findModerationCasesBetween, type ModerationCaseDocument } from "../database/moderationRepository.js";
 import { claimWeeklyReport, releaseWeeklyReport } from "../database/weeklyReportRepository.js";
 import { logger } from "../logger.js";
@@ -47,7 +47,11 @@ function reportContainer(cases: ModerationCaseDocument[], botId: string, start: 
     return `**${label}:** ${matching.length} (${byBot} by AutoMod, ${matching.length - byBot} by staff)`;
   });
   const botWarnings = cases.filter((entry) => entry.action === "warn" && entry.moderatorId === botId);
-  const rules = [...automodRules, { name: "Foundership pings", reason: foundershipPingReason }].map(
+  const rules = [
+    ...automodRules,
+    { name: "Spam", reason: spamReason },
+    { name: "Foundership pings", reason: foundershipPingReason }
+  ].map(
     ({ name, reason }) => `**${name}:** ${botWarnings.filter((entry) => entry.reason.startsWith(reason)).length}`
   );
   const sections = [

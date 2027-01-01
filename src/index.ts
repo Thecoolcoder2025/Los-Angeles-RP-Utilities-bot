@@ -32,7 +32,7 @@ import { startWelcomeMessages } from "./utils/welcome.js";
 dns.setDefaultResultOrder("ipv4first");
 
 const client = new Client({
-  intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMessages, GatewayIntentBits.GuildMembers, GatewayIntentBits.AutoModerationExecution]
+  intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMessages, GatewayIntentBits.GuildMembers, GatewayIntentBits.AutoModerationExecution, GatewayIntentBits.MessageContent]
 });
 
 client.once(Events.ClientReady, (readyClient) => {

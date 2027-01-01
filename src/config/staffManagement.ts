@@ -212,9 +212,25 @@ export const automodRules: { ruleId: string; name: string; blocks?: string; reas
   { ruleId: "1528444461963546835", name: "Mass ping", reason: "Pinged too many people in one message", timeoutMs: 10 * 60_000 }
 ];
 
-// Someone who sends this many messages within this time gets a warning in the chat, and the messages are deleted. It is not saved as a /warn warning.
+// Someone who sends this many messages within this time gets a warning in the chat, and the messages are deleted.
 export const spamMessageCount = 5;
 export const spamWindowMs = 10_000;
+// The same message this many times within this time is also spam. Messages shorter than the minimum, like "ok", are fine.
+export const spamRepeatCount = 3;
+export const spamRepeatWindowMs = 60_000;
+export const spamRepeatMinLength = 5;
+// One message with this many emojis or lines, or mostly written in capital letters, is also spam.
+export const spamEmojiCount = 10;
+export const spamLineCount = 15;
+export const spamCapsMinLetters = 20;
+export const spamCapsShare = 0.8;
+// The first times only give a warning in the chat. This many times within this time gives a timeout and a /warn warning.
+export const spamPunishCount = 3;
+export const spamPunishWindowMs = 10 * 60_000;
+export const spamTimeoutMs = 10 * 60_000;
+export const spamReason = "Kept spamming";
+// "Partnerships". Spam is not checked in its channels.
+export const partnershipsCategoryId = "1536053672692416584";
 // "New York Residents". Channels this role cannot see are staff channels (and tickets), where spam is not checked.
 export const residentRoleId = "1507453784903782430";
 

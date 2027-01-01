@@ -12,7 +12,16 @@ import {
   automodRules,
   caseExpiryMs,
   foundershipPingBypassRoleId,
+  spamCapsMinLetters,
+  spamCapsShare,
+  spamEmojiCount,
+  spamLineCount,
   spamMessageCount,
+  spamPunishCount,
+  spamPunishWindowMs,
+  spamRepeatCount,
+  spamRepeatWindowMs,
+  spamTimeoutMs,
   spamWindowMs,
   timeoutAlertCount,
   timeoutBanCount,
@@ -67,7 +76,15 @@ async function automodContainer(guild: Guild): Promise<ContainerBuilder> {
       "### Rules",
       [
         ...ruleLines(rules),
-        `**Spam:** On\n${spamMessageCount} messages in ${spamWindowMs / 1_000} seconds, not in staff channels\nPunishment: Messages deleted and a warning in the chat only`,
+        `**Spam:** On, not in staff or partnership channels\n${[
+          `${spamMessageCount} messages in ${spamWindowMs / 1_000} seconds`,
+          `The same message ${spamRepeatCount} times in ${spamRepeatWindowMs / 1_000} seconds`,
+          `${spamEmojiCount} or more emojis in one message`,
+          `${spamLineCount} or more lines in one message`,
+          `${spamCapsMinLetters} or more letters with at least ${spamCapsShare * 100}% in capitals`
+        ]
+          .map((line) => `- ${line}`)
+          .join("\n")}\nPunishment: Messages deleted and a warning in the chat. ${spamPunishCount} times in ${spamPunishWindowMs / 60_000} minutes: ${timeoutName(spamTimeoutMs)} and a warning`,
         `**Foundership pings:** On\nPinging Foundership, not in tickets. Staff and <@&${foundershipPingBypassRoleId}> can do it.\nPunishment: Warning`
       ].join("\n\n")
     ].join("\n"),
