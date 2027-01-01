@@ -26,6 +26,9 @@ import {
   suggestionUpvoteHandler
 } from "../commands/suggestions.js";
 import {
+  supportHelpedHandler,
+  supportQuestionHandler,
+  supportTicketHandler,
   ticketCloseRequestAcceptHandler,
   ticketCloseRequestDenyHandler,
   ticketSelectHandler
@@ -55,6 +58,9 @@ export const componentHandlers: ComponentHandler[] = [
   ticketCloseRequestAcceptHandler,
   ticketCloseRequestDenyHandler,
   ticketSelectHandler,
+  supportQuestionHandler,
+  supportHelpedHandler,
+  supportTicketHandler,
   sessionComponentHandler
 ];
 

@@ -48,6 +48,14 @@ import {
   type TicketType
 } from "../database/ticketRepository.js";
 import { canBypassChainOfCommand, canManageTickets } from "../staff/permissions.js";
+import {
+  supportHelpedId,
+  supportHelpedPayload,
+  supportPayload,
+  supportQuestionPrefix,
+  supportTicketPrefix
+} from "../utils/automatedSupport.js";
+import { supportQuestions } from "../config/supportQuestions.js";
 import { assistanceBannerUrl, footerBannerUrl } from "../utils/banners.js";
 import {
   asMessageCreateOptions,
@@ -773,7 +781,50 @@ export const ticketSelectHandler: ComponentHandler = {
       return;
     }
 
-    await interaction.showModal(ticketReasonModal(type));
+    await interaction.reply({
+      ...supportPayload(type),
+      flags: MessageFlags.Ephemeral | MessageFlags.IsComponentsV2
+    });
+  }
+};
+
+function ticketTypeFromCustomId(customId: string): TicketType | null {
+  const type = customId.split(":")[1];
+  return type === "general" || type === "hr" || type === "leadership" ? type : null;
+}
+
+export const supportQuestionHandler: ComponentHandler = {
+  customId: supportQuestionPrefix,
+  match: (customId) => customId.startsWith(`${supportQuestionPrefix}:`),
+  async execute(interaction) {
+    const type = ticketTypeFromCustomId(interaction.customId);
+
+    if (!type || !interaction.isStringSelectMenu()) {
+      return;
+    }
+
+    // Shows the menu again when the question has been removed.
+    await interaction.update(supportPayload(type, supportQuestions.find(({ id }) => id === interaction.values[0])));
+  }
+};
+
+export const supportHelpedHandler: ComponentHandler = {
+  customId: supportHelpedId,
+  async execute(interaction) {
+    await interaction.update(supportHelpedPayload());
+  }
+};
+
+/** Opens the same form as before. The form checks again that there is no open ticket. */
+export const supportTicketHandler: ComponentHandler = {
+  customId: supportTicketPrefix,
+  match: (customId) => customId.startsWith(`${supportTicketPrefix}:`),
+  async execute(interaction) {
+    const type = ticketTypeFromCustomId(interaction.customId);
+
+    if (type) {
+      await interaction.showModal(ticketReasonModal(type));
+    }
   }
 };
 

@@ -22,7 +22,7 @@ import { isAppealBlacklisted } from "../database/banAppealRepository.js";
 import { clearTimeouts, countActiveCases, createModerationCase, type ModerationCaseDocument } from "../database/moderationRepository.js";
 import { deleteTemporaryBan, saveTemporaryBan } from "../database/temporaryBanRepository.js";
 import { logger } from "../logger.js";
-import { canBypassAutomod, canModerateTarget, canUseModeration } from "../staff/permissions.js";
+import { canBypassAutomod, canManageBanAppeals, canModerateTarget, canUseModeration } from "../staff/permissions.js";
 import {
   asMessageCreateOptions,
   asMessageEditOptions,
@@ -110,6 +110,8 @@ type ModerationAction = {
   durations?: { name: string; value: number }[];
   /** Bans also work on people who are not in the server. */
   allowNonMembers?: boolean;
+  /** Who can use the command. Internal Affairs and over, and admins, when it is not set. */
+  canUse?(issuer: GuildMember): boolean;
   /** Runs before the DM, so nobody is told about an action the bot cannot do. */
   check?(input: Pick<ActionInput, "guild" | "user" | "member">): void | Promise<void>;
   run(input: ActionInput): Promise<unknown>;
@@ -299,6 +301,7 @@ const actions: ModerationAction[] = [
     description: "Unban a user. Paste their user ID in the user field.",
     result: "has been unbanned",
     allowNonMembers: true,
+    canUse: canManageBanAppeals,
     run: ({ guild, user, auditReason }) => guild.bans.remove(user.id, auditReason)
   }
 ];
@@ -599,7 +602,7 @@ function createModerationCommand(action: ModerationAction): SlashCommand {
       const { guild } = interaction;
       const issuer = await guild.members.fetch(interaction.user.id);
 
-      if (!canUseModeration(issuer)) {
+      if (!(action.canUse ?? canUseModeration)(issuer)) {
         await interaction.editReply(asMessageEditOptions(noPermissionContainer()));
         return;
       }

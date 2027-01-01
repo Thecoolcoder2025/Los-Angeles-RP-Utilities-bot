@@ -390,7 +390,7 @@ export const staffPermissions = {
     ...foundershipAndAboveRoleIds
   ],
   banAppealAllowedRoles: [
-    // Board of Executives and every rank above it may answer ban appeals and use /appeal-blacklist.
+    // Board of Executives and every rank above it may answer ban appeals and use /appeal-blacklist and /unban.
     // Members with Administrator may also do it.
     ...executivesAndAboveRoleIds
   ],
