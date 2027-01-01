@@ -6,6 +6,7 @@ export const emojis = {
   headphone: "<:headphone:1587924023667589271>",
   hashtag: "<:hashtag:1587923481629294865>",
   banned: "<:banned:1587921647736979638>",
-  // This one is only uploaded to the server, so it needs the bot to be in that server.
+  // These are only uploaded to the server, so they need the bot to be in that server.
+  rulebook: "<:rulebook:1587916979854118933>",
   removeUser: "<:removeuser:1587923680636309685>"
 } as const;

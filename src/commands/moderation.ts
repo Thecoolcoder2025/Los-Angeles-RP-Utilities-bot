@@ -9,11 +9,20 @@ import {
   type Message,
   type User
 } from "discord.js";
-import { moderationLogChannelId } from "../config/staffManagement.js";
-import { createModerationCase, type ModerationCaseDocument } from "../database/moderationRepository.js";
+import {
+  caseExpiryMs,
+  chainOfCommand,
+  moderationLogChannelId,
+  staffPermissions,
+  timeoutAlertCount,
+  timeoutBanCount,
+  warningTimeouts
+} from "../config/staffManagement.js";
+import { isAppealBlacklisted } from "../database/banAppealRepository.js";
+import { clearTimeouts, countActiveCases, createModerationCase, type ModerationCaseDocument } from "../database/moderationRepository.js";
 import { deleteTemporaryBan, saveTemporaryBan } from "../database/temporaryBanRepository.js";
 import { logger } from "../logger.js";
-import { canModerateTarget, canUseModeration } from "../staff/permissions.js";
+import { canBypassAutomod, canModerateTarget, canUseModeration } from "../staff/permissions.js";
 import {
   asMessageCreateOptions,
   asMessageEditOptions,
@@ -24,7 +33,9 @@ import {
   confirmationContainer,
   type ModerationCaseView
 } from "../utils/containers.js";
+import { banAppealButton } from "../utils/banAppealButton.js";
 import { emojis } from "../utils/emojis.js";
+import { getAllMembers } from "../utils/members.js";
 import type { SlashCommand } from "./types.js";
 
 const minute = 60_000;
@@ -61,8 +72,13 @@ const banDurations = [
   { name: "1 year", value: 365 * day }
 ];
 
-function durationName(durationMs: number | null): string | undefined {
+export function durationName(durationMs: number | null): string | undefined {
   return [...timeoutDurations, ...banDurations].find(({ value }) => value === durationMs)?.name;
+}
+
+/** "10 minutes" becomes "10 minute timeout". */
+export function timeoutName(durationMs: number): string {
+  return `${durationName(durationMs)?.replace(/s$/, "")} timeout`;
 }
 
 /** An error whose message is safe to show to the command user. */
@@ -121,6 +137,16 @@ async function isBanned(guild: Guild, userId: string): Promise<boolean> {
 }
 
 const actions: ModerationAction[] = [
+  {
+    name: "warn",
+    title: "Warning",
+    emoji: emojis.rulebook,
+    description: "Warn a member.",
+    result: "has been warned",
+    dm: "You have been warned",
+    // Discord has no warnings, so the DM and the saved case are the warning.
+    run: async ({ member }) => requireMember(member)
+  },
   {
     name: "mute",
     title: "Mute",
@@ -277,10 +303,40 @@ const actions: ModerationAction[] = [
   }
 ];
 
+/** Tells members how close they are to the next punishment. Empty for other actions and for people who are not punished. */
+async function progressLines(action: ModerationAction, member: GuildMember | null): Promise<string[]> {
+  if ((action.name !== "warn" && action.name !== "timeout") || !member || canBypassAutomod(member)) {
+    return [];
+  }
+
+  try {
+    const earlier = await countActiveCases(
+      { guildId: member.guild.id, userId: member.id, action: action.name, caseNumber: Number.MAX_SAFE_INTEGER },
+      new Date(Date.now() - caseExpiryMs)
+    );
+    // The DM is sent before this case is saved.
+    const count = earlier + 1;
+
+    if (action.name === "timeout") {
+      return count < timeoutBanCount
+        ? [`You have ${count} of ${timeoutBanCount} timeouts. At ${timeoutBanCount}: permanent ban.`]
+        : [`You have ${count} timeouts.`];
+    }
+
+    const next = warningTimeouts.find(({ warnings }) => warnings > count);
+    return next
+      ? [`You have ${count} of ${next.warnings} warnings. Next: ${timeoutName(next.timeoutMs)}.`]
+      : [`You have ${count} warnings.`];
+  } catch (error) {
+    logger.warn("Could not count cases for the DM", { command: action.name, targetId: member.id, error });
+    return [];
+  }
+}
+
 /** Returns null when the DM could not be delivered, e.g. closed DMs. That never stops the action. */
 async function sendActionDm(
   action: ModerationAction,
-  input: { guild: Guild; user: User; reason: string; durationMs: number | null }
+  input: { guild: Guild; user: User; member: GuildMember | null; reason: string; durationMs: number | null }
 ): Promise<Message | null> {
   if (!action.dm) {
     return null;
@@ -289,11 +345,19 @@ async function sendActionDm(
   const duration = input.durationMs === permanent ? " permanently" : input.durationMs ? ` for ${durationName(input.durationMs)}` : "";
   const lines = [
     `${action.emoji} ${action.dm} ${action.removesMember ? "from" : "in"} **${escapeMarkdown(input.guild.name)}**${duration}.`,
-    `**Reason:** ${input.reason}`
+    `**Reason:** ${input.reason}`,
+    ...(await progressLines(action, input.member))
   ];
 
   try {
-    return await input.user.send({ content: lines.join("\n"), allowedMentions: { parse: [] } });
+    const canAppeal =
+      action.name === "ban" && !(await isAppealBlacklisted(input.guild.id, input.user.id).catch(() => false));
+
+    return await input.user.send({
+      content: lines.join("\n"),
+      components: canAppeal ? [banAppealButton(input.guild.id)] : [],
+      allowedMentions: { parse: [] }
+    });
   } catch (error) {
     logger.warn("Moderation DM could not be sent", { command: action.name, targetId: input.user.id, error });
     return null;
@@ -302,8 +366,16 @@ async function sendActionDm(
 
 type ModerationCaseInput = Omit<ModerationCaseDocument, "caseNumber">;
 
+// Cases that do not come from one of the commands above.
+const otherCases = [
+  { name: "unwarn", title: "Warning Removed", emoji: emojis.rulebook },
+  { name: "banappealdenied", title: "Ban Appeal Denied", emoji: emojis.banned },
+  { name: "appealblacklist", title: "Appeal Blacklist", emoji: emojis.banned },
+  { name: "appealunblacklist", title: "Appeal Blacklist Removed", emoji: emojis.banned }
+];
+
 export function moderationCaseView(input: ModerationCaseInput & { caseNumber?: number }): ModerationCaseView {
-  const action = actions.find(({ name }) => name === input.action);
+  const action = [...actions, ...otherCases].find(({ name }) => name === input.action);
 
   return {
     caseNumber: input.caseNumber,
@@ -314,17 +386,43 @@ export function moderationCaseView(input: ModerationCaseInput & { caseNumber?: n
     reason: input.reason,
     durationName: durationName(input.durationMs),
     dmSent: input.dmSent,
-    createdAt: input.createdAt
+    createdAt: input.createdAt,
+    removedBy: input.removedBy,
+    expired: input.action === "warn" && input.createdAt.getTime() <= Date.now() - caseExpiryMs
   };
 }
 
-/** Saves the case and posts it in the mod log. The action is already done, so problems are only written to the console. */
-export async function recordModerationCase(guild: Guild, input: ModerationCaseInput): Promise<void> {
+/**
+ * Saves the case and posts it in the mod log. The action is already done, so problems are only written to the console.
+ * Too many warnings or timeouts are punished here. Returns true when that was a ban.
+ */
+export async function recordModerationCase(guild: Guild, input: ModerationCaseInput): Promise<boolean> {
   const saved = await createModerationCase(input).catch((error: unknown) => {
     logger.error("Could not save moderation case", { command: input.action, targetId: input.userId, error });
     return null;
   });
 
+  await sendModerationLog(guild, saved ?? input);
+
+  if (input.action === "unban") {
+    await clearTimeouts(guild.id, input.userId).catch((error: unknown) => {
+      logger.error("Could not clear old timeouts", { targetId: input.userId, error });
+    });
+  }
+
+  if (saved?.action !== "warn" && saved?.action !== "timeout") {
+    return false;
+  }
+
+  try {
+    return await punishRepeatedCases(guild, saved);
+  } catch (error) {
+    logger.error("Could not punish repeated cases", { command: saved.action, targetId: saved.userId, error });
+    return false;
+  }
+}
+
+async function sendModerationLog(guild: Guild, input: ModerationCaseInput & { caseNumber?: number }): Promise<void> {
   try {
     const channel = await guild.channels.fetch(moderationLogChannelId);
 
@@ -333,10 +431,121 @@ export async function recordModerationCase(guild: Guild, input: ModerationCaseIn
       return;
     }
 
-    await channel.send(asMessageCreateOptions(moderationLogContainer(moderationCaseView(saved ?? input))));
+    await channel.send(asMessageCreateOptions(moderationLogContainer(moderationCaseView(input))));
   } catch (error) {
     logger.error("Could not send moderation log", { channelId: moderationLogChannelId, command: input.action, error });
   }
+}
+
+/**
+ * True when the member is already timed out for about this long or longer, so automatic timeouts never make one shorter.
+ * The minute is for a timeout of the same length that was given just before.
+ */
+export function hasTimeoutOf(member: GuildMember, timeoutMs: number): boolean {
+  return (member.communicationDisabledUntilTimestamp ?? 0) >= Date.now() + timeoutMs - minute;
+}
+
+/** The lowest board in HR or over that someone has, because a ping to an empty role reaches nobody. */
+async function hrRoleToPing(guild: Guild): Promise<string | undefined> {
+  const members = await getAllMembers(guild);
+
+  return chainOfCommand
+    .filter(({ name, roleId }) => name.startsWith("Board of ") && staffPermissions.moderationAllowedRoles.includes(roleId))
+    .find(({ roleId }) => members.some((member) => !member.user.bot && member.roles.cache.has(roleId)))?.roleId;
+}
+
+async function sendAlmostBannedAlert(guild: Guild, userId: string, count: number): Promise<void> {
+  const channel = await guild.channels.fetch(moderationLogChannelId);
+
+  if (!channel?.isSendable()) {
+    throw new Error("The moderation log channel cannot be used.");
+  }
+
+  const roleId = await hrRoleToPing(guild).catch((error: unknown) => {
+    logger.warn("Could not find an HR role to ping", error);
+    return undefined;
+  });
+
+  await channel.send({
+    content: [
+      `${roleId ? `<@&${roleId}> ` : ""}<@${userId}> is almost banned.`,
+      `They have **${count} of ${timeoutBanCount} timeouts**. At ${timeoutBanCount} the bot bans them permanently.`,
+      "Talk to them now, or see their cases with `/modlookup`."
+    ].join("\n"),
+    allowedMentions: { roles: roleId ? [roleId] : [] }
+  });
+}
+
+/** Warnings lead to timeouts, and timeouts lead to a ban. Returns true when the member was banned. */
+async function punishRepeatedCases(guild: Guild, saved: ModerationCaseDocument): Promise<boolean> {
+  const count = await countActiveCases(saved, new Date(Date.now() - caseExpiryMs));
+  const shouldBan = saved.action === "timeout" && count >= timeoutBanCount;
+  const shouldAlert = saved.action === "timeout" && count === timeoutAlertCount;
+  const timeoutMs =
+    saved.action === "warn" ? warningTimeouts.find(({ warnings }) => warnings === count)?.timeoutMs : undefined;
+
+  if (!shouldBan && !shouldAlert && !timeoutMs) {
+    return false;
+  }
+
+  const member = await guild.members.fetch({ user: saved.userId, force: true });
+
+  if (canBypassAutomod(member)) {
+    return false;
+  }
+
+  if (shouldBan) {
+    await moderateAutomatically(member, "ban", `Reached ${count} timeouts.`, permanent);
+    return true;
+  }
+
+  if (shouldAlert) {
+    await sendAlmostBannedAlert(guild, member.id, count);
+    return false;
+  }
+
+  if (!timeoutMs || hasTimeoutOf(member, timeoutMs)) {
+    return false;
+  }
+
+  return moderateAutomatically(member, "timeout", `Reached ${count} active warnings.`, timeoutMs);
+}
+
+/** Same as /warn, /timeout and /ban, but done by the bot itself. Returns true when the member ended up banned. */
+export async function moderateAutomatically(
+  member: GuildMember,
+  actionName: "warn" | "timeout" | "ban",
+  reason: string,
+  durationMs: number | null = null
+): Promise<boolean> {
+  const action = actions.find(({ name }) => name === actionName)!;
+  const { guild, user } = member;
+  const dmInput = { guild, user, member, reason, durationMs };
+
+  await action.check?.({ guild, user, member });
+  const earlyDm = action.removesMember ? await sendActionDm(action, dmInput) : null;
+
+  try {
+    await action.run({ guild, user, member, durationMs, auditReason: `${reason} (automatic)` });
+  } catch (error) {
+    // The member is still here, so the DM they already got is wrong.
+    await earlyDm?.delete().catch(() => undefined);
+    throw error;
+  }
+
+  const dm = action.removesMember ? earlyDm : await sendActionDm(action, dmInput);
+  const banned = await recordModerationCase(guild, {
+    guildId: guild.id,
+    action: action.name,
+    userId: user.id,
+    moderatorId: guild.client.user.id,
+    reason,
+    durationMs,
+    dmSent: dm !== null,
+    createdAt: new Date()
+  });
+
+  return banned || action.name === "ban";
 }
 
 function describeError(error: unknown): string {
@@ -437,7 +646,7 @@ function createModerationCommand(action: ModerationAction): SlashCommand {
 
         await action.check?.({ guild, user, member });
 
-        const dmInput = { guild, user, reason, durationMs };
+        const dmInput = { guild, user, member, reason, durationMs };
         const earlyDm = action.removesMember ? await sendActionDm(action, dmInput) : null;
 
         try {

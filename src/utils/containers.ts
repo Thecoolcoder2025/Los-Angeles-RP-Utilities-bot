@@ -221,7 +221,19 @@ export type ModerationCaseView = {
   /** null when the action does not send a DM. */
   dmSent: boolean | null;
   createdAt: Date;
+  /** Who removed it, only for removed warnings. */
+  removedBy?: string;
+  /** Only for warnings that are too old to count. */
+  expired?: boolean;
 };
+
+function caseStatus(input: ModerationCaseView): string[] {
+  if (input.removedBy) {
+    return [`**Status:** Removed by <@${input.removedBy}>`];
+  }
+
+  return input.expired ? ["**Status:** Expired"] : [];
+}
 
 export function moderationLogContainer(input: ModerationCaseView): ContainerPayload {
   const details = [
@@ -230,7 +242,8 @@ export function moderationLogContainer(input: ModerationCaseView): ContainerPayl
     `**Moderator:** <@${input.moderatorId}> (${input.moderatorId})`,
     ...(input.durationName ? [`**Duration:** ${input.durationName}`] : []),
     `**Reason:** ${input.reason}`,
-    ...(input.dmSent === null ? [] : [`**DM:** ${input.dmSent ? "Sent" : "Not sent"}`])
+    ...(input.dmSent === null ? [] : [`**DM:** ${input.dmSent ? "Sent" : "Not sent"}`]),
+    ...caseStatus(input)
   ];
 
   return payload(
@@ -266,6 +279,7 @@ export function moderationHistoryContainer(input: {
       ...(entry.durationName ? [`**Duration:** ${entry.durationName}`] : []),
       `**Reason:** ${truncate(entry.reason)}`,
       `**Moderator:** <@${entry.moderatorId}>`,
+      ...caseStatus(entry),
       `-# ${toDiscordTimestamp(entry.createdAt)}`
     ];
 

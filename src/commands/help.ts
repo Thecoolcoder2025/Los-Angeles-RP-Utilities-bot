@@ -33,6 +33,8 @@ const groups: HelpGroup[] = [
     title: "Moderation",
     access: "Internal Affairs and over, and anyone with Administrator permission",
     commandNames: [
+      "warn",
+      "unwarn",
       "mute",
       "unmute",
       "deafen",
@@ -44,7 +46,11 @@ const groups: HelpGroup[] = [
       "kick",
       "ban",
       "unban",
-      "modlookup"
+      "modlookup",
+      "automod",
+      "appeal-blacklist add",
+      "appeal-blacklist remove",
+      "appeal-blacklist list"
     ]
   },
   {

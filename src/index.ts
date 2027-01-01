@@ -1,6 +1,7 @@
 import dns from "node:dns";
 import { Client, Events, GatewayIntentBits, MessageFlags } from "discord.js";
 import { restoreActivityCheckTimers } from "./commands/activity-check.js";
+import { startActivityCheckReminderTimer } from "./staff/activityCheckReminders.js";
 import { commandMap } from "./commands/index.js";
 import { componentHandlerMap } from "./components/index.js";
 import { env } from "./config/env.js";
@@ -19,16 +20,18 @@ import {
   asMessageEditOptions,
   errorContainer
 } from "./utils/containers.js";
+import { startAutomod } from "./utils/automod.js";
 import { ensureBotDescription } from "./utils/botDescription.js";
 import { sendCommandUsageLog, sendComponentUsageLog, sendModalUsageLog } from "./utils/commandLogs.js";
 import { startMemberStatus } from "./utils/memberStatus.js";
 import { startTemporaryBanTimer } from "./utils/temporaryBans.js";
+import { startWeeklyReport } from "./utils/weeklyReport.js";
 import { startWelcomeMessages } from "./utils/welcome.js";
 
 dns.setDefaultResultOrder("ipv4first");
 
 const client = new Client({
-  intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMessages, GatewayIntentBits.GuildMembers]
+  intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMessages, GatewayIntentBits.GuildMembers, GatewayIntentBits.AutoModerationExecution]
 });
 
 client.once(Events.ClientReady, (readyClient) => {
@@ -40,6 +43,8 @@ client.once(Events.ClientReady, (readyClient) => {
 
   startMemberStatus(readyClient);
   startWelcomeMessages(readyClient);
+  startAutomod(readyClient);
+  startWeeklyReport(readyClient);
   startTemporaryBanTimer(readyClient);
   startLoaTimer(readyClient);
 
@@ -47,6 +52,7 @@ client.once(Events.ClientReady, (readyClient) => {
     logger.error("Could not set the bot description", error);
   });
 
+  startActivityCheckReminderTimer(readyClient);
   void restoreActivityCheckTimers(readyClient).catch((error) => {
     logger.error("Could not restore activity check timers", error);
   });

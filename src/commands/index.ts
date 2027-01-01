@@ -1,4 +1,7 @@
 import type { SlashCommand } from "./types.js";
+import { appealBlacklistCommand } from "./appeal-blacklist.js";
+import { automodCommand } from "./automod.js";
+import { unwarnCommand } from "./unwarn.js";
 import { activityCheckCommand } from "./activity-check.js";
 import { adminCheckCommand } from "./admin-check.js";
 import { afkCommand } from "./afk.js";
@@ -55,7 +58,10 @@ export const commands: SlashCommand[] = [
   mediaPostedCommand,
   memberCountCommand,
   ...moderationCommands,
+  unwarnCommand,
   modLookupCommand,
+  automodCommand,
+  appealBlacklistCommand,
   nickCommand,
   promotionCommand,
   massPromotionCommand,

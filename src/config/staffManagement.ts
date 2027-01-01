@@ -36,7 +36,7 @@ export const chainOfCommand: StaffRank[] = [
   { name: "Internal Affairs Deputy Director", roleId: "1516441356896174130" },
   { name: "Internal Affairs Director (IA D)", roleId: "1516441352253214801" },
 
-  { name: "Board of Management", roleId: "1516441310247256226" },
+  { name: "Board of Management", roleId: "1538068207888240671" },
   { name: "Trial Management", roleId: "1516441339900854331" },
   { name: "Junior Management", roleId: "1516441332338397276" },
   { name: "Management", roleId: "1516441327863201922" },
@@ -188,6 +188,51 @@ export const loaChannelId = "1501992217764429874";
 export const activityCheckInfractionType = "Strike";
 // Every completed moderation command (/mute, /kick, /ban ...) is logged here.
 export const moderationLogChannelId = "1587934717779517450";
+// Ban appeals are posted here.
+export const banAppealChannelId = "1588530078072049664";
+// How long someone must wait after a denied ban appeal.
+export const banAppealWaitMs = 14 * 24 * 60 * 60_000;
+// Shown to people whose ban appeal was accepted.
+export const serverInviteUrl = "https://discord.gg/AUq8twcdru";
+// The AutoMod rules in Server Settings > AutoMod. What they block is changed there, not in the bot.
+// Members get an automatic warning when one of these blocks their message, and a timeout if timeoutMs is set.
+// The name, and blocks if it is set, are shown in /automod.
+export const automodRules: { ruleId: string; name: string; blocks?: string; reason: string; showWord?: boolean; timeoutMs?: number }[] = [
+  // "Bloker brugerdefinerede ord" (the bad words)
+  { ruleId: "1570156198408495264", name: "Bad words", reason: "Used a blocked word", showWord: true, timeoutMs: 30 * 60_000 },
+  // "Block invite links"
+  { ruleId: "1588516308012507198", name: "Invite links", blocks: "Links to Discord servers", reason: "Sent a link to another Discord server" },
+  // "Bloker ord. der normalt markeres som uønskede" (Discord's own list of slurs)
+  { ruleId: "1528451352278204477", name: "Slurs", reason: "Used a slur", timeoutMs: 60 * 60_000 },
+  // "Block Mention Spam"
+  { ruleId: "1528444461963546835", name: "Mass ping", reason: "Pinged too many people in one message", timeoutMs: 10 * 60_000 }
+];
+
+// Someone who sends this many messages within this time gets a warning in the chat, and the messages are deleted. It is not saved as a /warn warning.
+export const spamMessageCount = 5;
+export const spamWindowMs = 10_000;
+// "New York Residents". Channels this role cannot see are staff channels (and tickets), where spam is not checked.
+export const residentRoleId = "1507453784903782430";
+
+// "Bypass Ping Foundership". Members who ping Foundership get a warning, except staff, this role and in tickets.
+export const foundershipPingBypassRoleId = "1588524223335506153";
+export const foundershipPingReason = "Pinged Foundership";
+
+// What happens when a member reaches this many active warnings. Warnings removed with /unwarn do not count.
+// Warnings and timeouts stop counting after this time. They can still be seen in /modlookup.
+export const caseExpiryMs = 20 * 24 * 60 * 60_000;
+export const warningTimeouts = [
+  { warnings: 3, timeoutMs: 10 * 60_000 },
+  { warnings: 6, timeoutMs: 30 * 60_000 },
+  { warnings: 9, timeoutMs: 60 * 60_000 },
+  { warnings: 12, timeoutMs: 24 * 60 * 60_000 }
+];
+// A member with this many timeouts is banned permanently. Timeouts from staff and from the bot both count.
+export const timeoutBanCount = 9;
+// At this many timeouts, HR is pinged in the mod log so they can talk to the member before the ban.
+export const timeoutAlertCount = 7;
+// A report about the week is posted here every Sunday at 18:00.
+export const weeklyReportChannelId = "1588526951901954129";
 
 // New members get a welcome message here.
 export const welcomeChannelId = "1500426392087691337";
@@ -339,6 +384,10 @@ export const staffPermissions = {
   adminCheckAllowedRoles: [
     // Foundership only may use /admin-check.
     ...foundershipAndAboveRoleIds
+  ],
+  automodBypassRoles: [
+    // Board of Executives and every rank above it, and admins, get no automatic punishments.
+    ...executivesAndAboveRoleIds
   ],
   moderationAllowedRoles: [
     // Internal Affairs and every rank above it may use the mute, deafen, timeout, kick and ban commands.

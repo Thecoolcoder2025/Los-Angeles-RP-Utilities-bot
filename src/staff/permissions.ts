@@ -98,6 +98,13 @@ export function canUseModeration(member: GuildMember): boolean {
   );
 }
 
+/** These people get no automatic warnings, timeouts or bans. */
+export function canBypassAutomod(member: GuildMember): boolean {
+  return (
+    hasAnyRole(member, staffPermissions.automodBypassRoles) || member.permissions.has(PermissionFlagsBits.Administrator)
+  );
+}
+
 export function canPromoteTarget(issuer: GuildMember, target: GuildMember): ChainOfCommandCheckResult {
   return canActOnTarget(issuer, target, "promote");
 }

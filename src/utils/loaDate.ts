@@ -3,7 +3,7 @@ const timeZone = "Europe/Copenhagen";
 const dayMs = 86_400_000;
 const maxDays = 365;
 
-function timeZoneOffsetMs(date: Date): number {
+export function timeZoneOffsetMs(date: Date): number {
   const name = new Intl.DateTimeFormat("en-US", { timeZone, timeZoneName: "longOffset" })
     .formatToParts(date)
     .find((part) => part.type === "timeZoneName")?.value;

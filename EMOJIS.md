@@ -89,7 +89,7 @@ This file is only a list. The bot does not read it.
 
 - ID: `1587916979854118933`
 - Code: `<:rulebook:1587916979854118933>`
-- Use it for: 
+- Use it for: /warn, /unwarn
 
 ### hashtag
 

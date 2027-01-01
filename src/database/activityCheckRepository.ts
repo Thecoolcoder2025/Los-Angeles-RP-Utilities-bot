@@ -17,6 +17,9 @@ export type ActivityCheckDocument = {
   /** Set when the check ends, until everyone who did not respond has been infracted. */
   infractionsPending?: boolean;
   infractedUserIds?: string[];
+  /** Set when the reminder DMs have been sent. */
+  remindersSent?: boolean;
+  remindedUserIds?: string[];
 };
 
 function collection(): Collection<ActivityCheckDocument> {
@@ -61,6 +64,38 @@ export async function findActivityCheckByCaseNumber(caseNumber: number): Promise
 
 export async function findOpenActivityChecks(): Promise<WithId<ActivityCheckDocument>[]> {
   return collection().find({ endedAt: { $exists: false } }).toArray();
+}
+
+/** Open checks that are posted and have not had their reminder yet. */
+export async function findActivityChecksWithoutReminder(now: Date): Promise<WithId<ActivityCheckDocument>[]> {
+  return collection()
+    .find({
+      endedAt: { $exists: false },
+      endsAt: { $gt: now },
+      messageId: { $exists: true },
+      remindersSent: { $ne: true }
+    })
+    .toArray();
+}
+
+/** Returns false when this person should not get a reminder: already reminded, already responded, or the check is over. */
+export async function claimActivityCheckReminder(caseNumber: number, userId: string): Promise<boolean> {
+  const result = await collection().updateOne(
+    {
+      caseNumber,
+      endedAt: { $exists: false },
+      endsAt: { $gt: new Date() },
+      respondedUserIds: { $ne: userId },
+      remindedUserIds: { $ne: userId }
+    },
+    { $addToSet: { remindedUserIds: userId } }
+  );
+
+  return result.modifiedCount === 1;
+}
+
+export async function finishActivityCheckReminders(caseNumber: number): Promise<void> {
+  await collection().updateOne({ caseNumber }, { $set: { remindersSent: true } });
 }
 
 /** justEnded is only true for the call that ended the check. */

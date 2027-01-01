@@ -15,7 +15,7 @@ import { getHighestStaffRank } from "./permissions.js";
 
 const reason = "Did not react to activity check.";
 
-async function fetchMember(guild: Guild, userId: string): Promise<GuildMember | null> {
+export async function fetchMember(guild: Guild, userId: string): Promise<GuildMember | null> {
   try {
     return await guild.members.fetch({ user: userId, force: true });
   } catch (error) {
@@ -28,7 +28,7 @@ async function fetchMember(guild: Guild, userId: string): Promise<GuildMember | 
 }
 
 /** False when staff deleted the message to cancel the check, or when it was never posted. */
-async function wasPosted(guild: Guild, check: ActivityCheckDocument): Promise<boolean> {
+export async function wasPosted(guild: Guild, check: ActivityCheckDocument): Promise<boolean> {
   if (!check.messageId) {
     return false;
   }
